@@ -33,6 +33,8 @@ def markdown(summary):
         delta = f"{diff['delta'] * 100:+.2f} pp" if diff else "—"
         declines = str(len(diff["regressions"])) if diff else "—"
         status = item.get("status", "baseline").upper()
+        if status == "PASS" and not item.get("rules"):
+            status = "REVIEW"
         rows.append(f"| {name} | {status} | {stats['pass_rate']:.1%} | "
                     f"{stats['mean_score']:.1%} | {delta} | {declines} |")
         if item.get("errors"):
@@ -67,6 +69,8 @@ def junit(summary):
 
 
 def publish(out, details, runs, decisions):
+    from .review import render
+
     statuses = [d["status"] for d in decisions.values()]
     code = 2 if "error" in statuses else 1 if "blocked" in statuses else 0
     summary = dict(schema=1, plan=details, exit_code=code, decisions=decisions,
@@ -74,4 +78,5 @@ def publish(out, details, runs, decisions):
     artifacts.save(out / "decision.json", summary)
     artifacts.write(out / "summary.md", markdown(summary))
     artifacts.write(out / "junit.xml", junit(summary))
+    artifacts.write(out / "index.html", render(summary, runs))
     return summary

@@ -15,3 +15,6 @@ packages = ["evalbench"]
 
 [project.scripts]
 evalbench = "evalbench.cli:main"
+
+[tool.setuptools.package-data]
+evalbench = ["assets/*.css", "assets/*.js"]

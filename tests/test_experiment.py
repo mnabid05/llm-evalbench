@@ -82,3 +82,30 @@ class Experiment(unittest.TestCase):
         self.assertIn("BLOCKED", md)
         for artifact in ("summary.md", "junit.xml", "decision.json"):
             self.assertNotIn("Friday", (self.out / artifact).read_text())
+
+    def test_standalone_review_escapes_answers_and_pins_script(self):
+        import base64
+        import hashlib
+        import re
+
+        plan = experiment.prepare(EXAMPLES / "release.toml", capture=True)
+        answer = '</pre><script>alert(123)</script><img src="network">'
+        plan.variants[1].provider = lambda *args: Reply(answer)
+        experiment.execute(plan, self.out)
+        html = (self.out / "index.html").read_text()
+        self.assertNotIn(answer, html)
+        self.assertIn("&lt;script&gt;alert(123)&lt;/script&gt;", html)
+        scripts = re.findall(r"<script>(.*?)</script>", html, re.DOTALL)
+        self.assertEqual(len(scripts), 1)
+        digest = base64.b64encode(hashlib.sha256(scripts[0].encode()).digest()).decode()
+        self.assertIn(f"script-src 'sha256-{digest}'", html)
+        self.assertEqual(html.count('class="case"'), 12)
+        self.assertIn("Regressions", html)
+        self.assertNotIn("<script src", html)
+
+    def test_review_honors_capture_flag(self):
+        plan = experiment.prepare(EXAMPLES / "release.toml")
+        experiment.execute(plan, self.out)
+        html = (self.out / "index.html").read_text()
+        self.assertNotIn("Friday", html)
+        self.assertIn("Answer omitted", html)
