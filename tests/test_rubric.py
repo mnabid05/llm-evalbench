@@ -34,3 +34,25 @@ class Checks(unittest.TestCase):
                       [dict(self.valid, metric="rubric")], [dict(self.valid, typo=42)]]:
             with self.assertRaises(ValueError):
                 rubric(*rules)
+
+    def test_example_round_trip(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from evalbench import artifacts
+        from evalbench.providers import replay
+        from evalbench.report import render
+        from evalbench.runner import evaluate
+        from evalbench.suite import load
+
+        examples = Path(__file__).resolve().parents[1] / "examples"
+        cases = load(examples / "rubric.jsonl")
+        rows = evaluate(cases, replay(examples / "trials.json", cases, 3), repeats=3)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "report.json"
+            artifacts.save(path, artifacts.build(cases, rows, {"repeats": 3}))
+            doc = artifacts.read(path)
+            self.assertEqual(doc["summary"]["overall"]["passed"], 4)
+            self.assertEqual(doc["summary"]["overall"]["unstable_cases"], 2)
+            self.assertIn("FAIL · amount", render(doc))
+            self.assertNotIn("Arrived broken", render(doc))

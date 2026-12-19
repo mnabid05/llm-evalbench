@@ -160,3 +160,22 @@ class CLI(unittest.TestCase):
         self.out.write_text(json.dumps(doc))
         with self.assertRaisesRegex(ValueError, "capture"):
             read(self.out)
+
+    def test_focus_exports_only_regressions_and_can_run_again(self):
+        from evalbench.suite import load
+
+        examples = Path(__file__).resolve().parents[1] / "examples"
+        suite = examples / "support.jsonl"
+        exp = self.root / "demo"
+        self.assertEqual(self.call("experiment", examples / "release.toml", "--out", exp), 1)
+        target = self.root / "focus.jsonl"
+        args = ["focus", suite, exp / "run-fast.json", "--baseline", exp / "run-current.json",
+                "--out", target]
+        self.assertEqual(self.call(*args), 0)
+        self.assertEqual([case.id for case in load(target)], ["abstain"])
+        self.assertEqual(self.call(*args), 2)
+        self.assertEqual(self.call("run", target, "--replay", examples / "guarded.json",
+                                   "--min-pass", 1, "--out", self.out), 0)
+        self.assertEqual(self.call("focus", self.suite, self.out, "--out", self.root / "x"), 2)
+        self.assertEqual(self.call("focus", target, self.out, "--out", self.root / "x"), 2)
+        self.assertFalse((self.root / "x").exists())

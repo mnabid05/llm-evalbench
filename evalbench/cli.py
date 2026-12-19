@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import __version__, artifacts, experiment, exports, policy
 from .chat import Chat
+from .focus import subset
 from .providers import replay_bytes, retry
 from .report import render
 from .runner import evaluate
@@ -69,6 +70,12 @@ def parser():
     exp.add_argument("--key-env", help="bearer token environment variable")
     exp.add_argument("--max-requests", type=int, help="cap all live attempts including retries")
     exp.add_argument("--capture", action="store_true", help="keep user prompts, references and answers")
+    focus = commands.add_parser("focus", help="export a suite of failing or regressed cases")
+    focus.add_argument("suite", type=Path)
+    focus.add_argument("candidate", type=Path)
+    focus.add_argument("--baseline", type=Path, help="select only case-level regressions")
+    focus.add_argument("--tag", help="match the original run selection")
+    focus.add_argument("--out", type=Path, required=True)
     return root
 
 
@@ -97,6 +104,15 @@ def configure(args, cases):
 
 
 def execute(args):
+    if args.command == "focus":
+        if args.out.exists() or args.out.is_symlink():
+            raise ValueError("choose a new output file for the focused suite")
+        cases = load(args.suite, args.tag)
+        before = artifacts.read(args.baseline) if args.baseline else None
+        text = subset(cases, artifacts.read(args.candidate), before)
+        artifacts.write(args.out, text)
+        print(f"Saved {text.count(chr(10))} cases to {args.out}")
+        return 0
     if args.command == "experiment":
         plan = experiment.prepare(args.config, endpoint=args.endpoint, key_env=args.key_env,
                                   capture=args.capture, resume_from=args.resume_from)

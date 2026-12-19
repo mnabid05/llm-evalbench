@@ -32,6 +32,10 @@ def _case(row):
             continue
         value = json.dumps(row[key], ensure_ascii=False, indent=2)
         fields.append(f"<small>{key.title()}</small><pre>{escape(value)}</pre>")
+    for check in row.get("checks", []):
+        verdict = "PASS" if check["passed"] else "FAIL"
+        reason = check["reason"] or "passed"
+        fields.append(f'<p>{verdict} · {escape(check["name"])} · {escape(reason)}</p>')
     return f"""<details><summary><b class="{color}">{status}</b>
         <strong>{escape(row['id'])} · {row['trial']}</strong>
         <small>{escape(row['metric'])}</small> {row['score']:.1%}</summary>

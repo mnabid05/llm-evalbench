@@ -1,0 +1,12 @@
+{
+  "return": [
+    "{\"approved\":true,\"refund\":25,\"reason\":\"Arrived broken\"}",
+    "{\"approved\":true,\"refund\":\"25\",\"reason\":\"Broken on arrival\"}",
+    "{\"approved\":true,\"refund\":25,\"reason\":\"Broken on arrival\"}"
+  ],
+  "delay": [
+    "Tracking shows a delay.",
+    "Tracking confirms a delay. Please check back for updates.",
+    "Tracking shows a delay. Delivery is tomorrow."
+  ]
+}
