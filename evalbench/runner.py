@@ -22,18 +22,23 @@ def evaluate(cases: list[Case], provider: Provider, *, repeats=1, workers=1, cap
             response = Reply("")
             error = str(exc) or "provider error"
         elapsed = (perf_counter() - start) * 1000
-        value, checks = grade(case, response.text) if error is None else (0.0, [])
-        row = dict(id=case.id, trial=trial, metric=case.metric, tags=list(case.tags),
-                   score=value, passed=error is None and value >= case.threshold,
-                   threshold=case.threshold, error=error, latency_ms=round(elapsed, 3),
-                   input_tokens=response.input_tokens, output_tokens=response.output_tokens)
-        if checks:
-            row["checks"] = checks
-        if capture:
-            row.update(prompt=case.prompt, expected=case.expected,
-                       output=response.text if error is None else None)
-        return row
+        return result(case, trial, response, elapsed, error, capture)
 
     jobs = ((case, i) for case in cases for i in range(1, repeats + 1))
     with ThreadPoolExecutor(max_workers=workers) as pool:
         return list(pool.map(run, jobs))
+
+
+
+def result(case: Case, trial: int, response: Reply, elapsed: float, error, capture: bool):
+    value, checks = grade(case, response.text) if error is None else (0.0, [])
+    row = dict(id=case.id, trial=trial, metric=case.metric, tags=list(case.tags),
+               score=value, passed=error is None and value >= case.threshold,
+               threshold=case.threshold, error=error, latency_ms=round(elapsed, 3),
+               input_tokens=response.input_tokens, output_tokens=response.output_tokens)
+    if checks:
+        row["checks"] = checks
+    if capture:
+        row.update(prompt=case.prompt, expected=case.expected,
+                   output=response.text if error is None else None)
+    return row

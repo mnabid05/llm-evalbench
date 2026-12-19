@@ -10,7 +10,7 @@ from pathlib import Path
 from . import __version__, artifacts
 from .chat import Chat
 from .compare import compare
-from .providers import replay, retry
+from .providers import replay_bytes, retry
 from .report import render
 from .runner import evaluate
 from .suite import fingerprint, load
@@ -53,6 +53,11 @@ def parser():
     html = commands.add_parser("report", help="render a standalone HTML report")
     html.add_argument("run", type=Path)
     html.add_argument("--out", type=Path, required=True)
+    regrade = commands.add_parser("rescore", help="grade captured outputs without new requests")
+    regrade.add_argument("run", type=Path)
+    regrade.add_argument("suite", type=Path)
+    regrade.add_argument("--out", type=Path, required=True)
+    regrade.add_argument("--capture", action="store_true", help="retain text in the new run")
     return root
 
 
@@ -61,7 +66,9 @@ def configure(args, cases):
     if args.replay:
         if args.model or args.system or args.key_env or args.retries or args.timeout != 30:
             raise ValueError("live options are incompatible with replay")
-        provider = replay(args.replay, cases, args.repeats)
+        data = args.replay.read_bytes()
+        provider = replay_bytes(data, cases, args.repeats)
+        config["replay_sha256"] = hashlib.sha256(data).hexdigest()
         config.update(source="replay", file=args.replay.name)
     else:
         if not args.model:
@@ -79,6 +86,13 @@ def configure(args, cases):
 
 
 def execute(args):
+    if args.command == "rescore":
+        if args.out.resolve() in (args.suite.resolve(), args.run.resolve()):
+            raise ValueError("output would overwrite an input")
+        report = artifacts.rescore(artifacts.read(args.run), load(args.suite), args.capture)
+        artifacts.save(args.out, report)
+        print(json.dumps(report["summary"], indent=2))
+        return 2 if report["summary"]["overall"]["errors"] else 0
     if args.command == "report":
         if args.run.resolve() == args.out.resolve():
             raise ValueError("output would overwrite the run")

@@ -123,3 +123,20 @@ class CLI(unittest.TestCase):
         del doc["results"][0]["metric"]
         self.out.write_text(json.dumps(doc))
         self.assertEqual(self.call("report", self.out, "--out", self.root / "report.html"), 2)
+
+    @patch("evalbench.chat.build_opener")
+    def test_rescore_without_network(self, opener):
+        self.answers.write_text('{"q":"PRIVATE ANSWER"}')
+        self.assertEqual(self.run_cli("--replay", self.answers, "--capture"), 0)
+        suite = json.loads(self.suite.read_text())
+        self.suite.write_text(json.dumps(dict(suite, metric="normalized")))
+        dest = self.root / "rescored.json"
+        self.assertEqual(self.call("rescore", self.out, self.suite, "--out", dest), 0)
+        self.assertEqual(read(dest)["summary"]["overall"]["passed"], 1)
+        self.assertEqual(read(self.out)["summary"]["overall"]["passed"], 0)
+        self.assertNotIn("PRIVATE ANSWER", dest.read_text())
+        self.assertEqual(read(dest)["config"]["rescored_from"]["suite"], read(self.out)["suite"])
+        self.assertEqual(self.call("rescore", dest, self.suite, "--out", self.out), 2)
+        self.suite.write_text(json.dumps(dict(suite, prompt="changed")))
+        self.assertEqual(self.call("rescore", self.out, self.suite, "--out", dest), 2)
+        opener.assert_not_called()

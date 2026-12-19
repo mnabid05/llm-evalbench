@@ -23,7 +23,11 @@ class Provider(Protocol):
 
 
 def replay(path: Path, cases: list[Case], repeats: int) -> Provider:
-    answers = decode(path.read_text(encoding="utf-8"))
+    return replay_bytes(path.read_bytes(), cases, repeats)
+
+
+def replay_bytes(data: bytes, cases: list[Case], repeats: int) -> Provider:
+    answers = decode(data.decode("utf-8"))
     if not isinstance(answers, dict):
         raise ValueError("expected a replay object indexed by case id")
     for case in cases:

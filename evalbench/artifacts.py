@@ -74,3 +74,26 @@ def read(path: Path):
     except (TypeError, KeyError, AttributeError, IndexError) as exc:
         raise ValueError("malformed report or duplicate trial") from exc
     return run
+
+
+def rescore(run, cases, capture=False):
+    """Recompute grades from recorded evidence, never dispatch a generation."""
+    from .providers import Reply
+    from .runner import result
+
+    by_id = {case.id: case for case in cases}
+    if set(run["ids"]) != by_id.keys():
+        raise ValueError("rescoring requires the same case IDs")
+    rows = []
+    for old in run["results"]:
+        case = by_id[old["id"]]
+        if "prompt" not in old or "output" not in old:
+            raise ValueError("rescoring requires a source run with --capture")
+        if old["prompt"] != case.prompt:
+            raise ValueError(f"user prompt changed for {case.id}")
+        if old["error"] is None and not isinstance(old["output"], str):
+            raise ValueError("missing captured output")
+        reply = Reply(old["output"] or "", old["input_tokens"], old["output_tokens"])
+        rows.append(result(case, old["trial"], reply, old["latency_ms"], old["error"], capture))
+    parent = {k: run[k] for k in ("version", "suite", "created")}
+    return build(cases, rows, dict(run["config"], capture=capture, rescored_from=parent))
