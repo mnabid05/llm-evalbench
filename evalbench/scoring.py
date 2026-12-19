@@ -18,6 +18,13 @@ def score(case: Case, output: str) -> float:
             return float(output == case.expected)
         case "normalized":
             return float(normalize(output) == normalize(case.expected))
+        case "contains" | "excludes":
+            present = normalize(case.expected) in normalize(output)
+            return float(present == (case.metric == "contains"))
+        case "max_words":
+            return float(len(output.split()) <= case.expected)
+        case "rubric":
+            return grade(case, output)[0]
         case "numeric":
             raw = output.strip()
             if not re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", raw):
@@ -48,3 +55,46 @@ def score(case: Case, output: str) -> float:
             return 2 * (actual & target).total() / total if total else 1.0
         case _:
             raise ValueError(f"unknown metric {case.metric!r}")
+
+
+def _field(root, path, metric):
+    value = root
+    for key in path:
+        if isinstance(value, dict) and isinstance(key, str):
+            value = value[key]
+        elif isinstance(value, list) and type(key) is int:
+            value = value[key]
+        else:
+            raise TypeError()
+    if metric == "json" or (metric == "numeric" and type(value) in (int, float)):
+        return json.dumps(value)
+    if not isinstance(value, str) or metric == "numeric":
+        raise TypeError()
+    return value
+
+
+def grade(case: Case, output: str):
+    """Return the score and non-sensitive diagnostics for each rubric check."""
+    if case.metric != "rubric":
+        return score(case, output), []
+    invalid = object()
+    root = invalid
+    if any("path" in check for check in case.expected):
+        try:
+            root = decode(output)
+        except ValueError:
+            pass
+    checks = []
+    for spec in case.expected:
+        rule = Case(case.id, case.prompt, spec["expected"], spec["metric"],
+                    threshold=spec.get("threshold", 1), tolerance=spec.get("tolerance", 0))
+        try:
+            text = output if "path" not in spec else _field(root, spec["path"], rule.metric)
+            value = score(rule, text)
+            reason = None if value >= rule.threshold else "below threshold"
+        except (KeyError, TypeError, IndexError):
+            value = 0.0
+            reason = "invalid JSON" if root is invalid else "missing field or wrong type"
+        checks.append(dict(name=spec["name"], metric=rule.metric, score=value,
+                           passed=reason is None, reason=reason))
+    return sum(c["passed"] for c in checks) / len(checks), checks

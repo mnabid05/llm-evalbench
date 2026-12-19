@@ -43,9 +43,44 @@ def parse(data) -> Case:
     elif case.metric in ("exact", "normalized", "token_f1"):
         if not isinstance(case.expected, str):
             raise ValueError("string reference required")
+    elif case.metric in ("contains", "excludes"):
+        if not isinstance(case.expected, str) or not case.expected.strip():
+            raise ValueError("nonempty text required")
+    elif case.metric == "max_words":
+        if type(case.expected) is not int or case.expected < 0:
+            raise ValueError("max_words requires a nonnegative integer")
+    elif case.metric == "rubric":
+        _validate_checks(case.expected)
     elif case.metric != "json":
         raise ValueError("unknown metric")
     return Case(**{**data, "tags": tuple(case.tags)})
+
+
+def _validate_checks(checks):
+    if not isinstance(checks, list) or not checks:
+        raise ValueError("rubric requires a nonempty list of checks")
+    names = set()
+    for item in checks:
+        if not isinstance(item, dict) or item.keys() - {
+            "name", "metric", "expected", "path", "threshold", "tolerance"
+        }:
+            raise ValueError("invalid rubric check fields")
+        name = item.get("name")
+        if not _label(name) or name in names:
+            raise ValueError("check names must be unique labels")
+        names.add(name)
+        metric = item.get("metric")
+        if not metric or metric == "rubric":
+            raise ValueError(f"{name} needs a non-rubric metric")
+        if "path" in item:
+            path = item["path"]
+            if not isinstance(path, list) or not all(
+                isinstance(k, str) or (type(k) is int and k >= 0) for k in path
+            ):
+                raise ValueError(f"{name} needs an array of keys or indices")
+        parse(dict(id=name, prompt="check", **{
+            k: v for k, v in item.items() if k not in ("name", "path")
+        }))
 
 
 def load(path: Path, tag: str | None = None) -> list[Case]:

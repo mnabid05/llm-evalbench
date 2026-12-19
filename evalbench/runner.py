@@ -5,7 +5,7 @@ from time import perf_counter
 
 from .cases import Case
 from .providers import Provider, ProviderError, Reply
-from .scoring import score
+from .scoring import grade
 
 
 def evaluate(cases: list[Case], provider: Provider, *, repeats=1, workers=1, capture=False):
@@ -22,11 +22,13 @@ def evaluate(cases: list[Case], provider: Provider, *, repeats=1, workers=1, cap
             response = Reply("")
             error = str(exc) or "provider error"
         elapsed = (perf_counter() - start) * 1000
-        value = score(case, response.text) if error is None else 0.0
+        value, checks = grade(case, response.text) if error is None else (0.0, [])
         row = dict(id=case.id, trial=trial, metric=case.metric, tags=list(case.tags),
                    score=value, passed=error is None and value >= case.threshold,
                    threshold=case.threshold, error=error, latency_ms=round(elapsed, 3),
                    input_tokens=response.input_tokens, output_tokens=response.output_tokens)
+        if checks:
+            row["checks"] = checks
         if capture:
             row.update(prompt=case.prompt, expected=case.expected,
                        output=response.text if error is None else None)
