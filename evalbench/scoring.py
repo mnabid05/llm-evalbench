@@ -7,6 +7,8 @@ import json
 
 from .cases import decode
 
+from collections import Counter
+
 from .cases import Case
 
 
@@ -39,5 +41,10 @@ def score(case: Case, output: str) -> float:
                              == json.dumps(case.expected, sort_keys=True))
             except (ValueError, RecursionError):
                 return 0.0
+        case "token_f1":
+            actual = Counter(normalize(output).split())
+            target = Counter(normalize(case.expected).split())
+            total = actual.total() + target.total()
+            return 2 * (actual & target).total() / total if total else 1.0
         case _:
             raise ValueError(f"unknown metric {case.metric!r}")

@@ -24,3 +24,9 @@ class Grading(unittest.TestCase):
         self.assertEqual(score(case, '{"b":false, "a":1}'), 1)
         for answer in ('{"a":1,"b":0}', '{"a":0,"a":1,"b":false}', "bad", "NaN"):
             self.assertEqual(score(case, answer), 0)
+
+    def test_f1_counts_repeated_tokens(self):
+        case = Case("a", "name", "red blue", "token_f1")
+        self.assertAlmostEqual(score(case, "Red red blue"), 0.8)
+        self.assertEqual(score(case, ""), 0)
+        self.assertEqual(score(Case("b", "empty", "", "token_f1"), ""), 1)
