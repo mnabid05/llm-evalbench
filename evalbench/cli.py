@@ -11,6 +11,7 @@ from . import __version__, artifacts
 from .chat import Chat
 from .compare import compare
 from .providers import replay, retry
+from .report import render
 from .runner import evaluate
 from .suite import fingerprint, load
 
@@ -49,6 +50,9 @@ def parser():
     diff.add_argument("baseline", type=Path)
     diff.add_argument("candidate", type=Path)
     diff.add_argument("--max-regressions", type=int, help="allowed number of declining cases")
+    html = commands.add_parser("report", help="render a standalone HTML report")
+    html.add_argument("run", type=Path)
+    html.add_argument("--out", type=Path, required=True)
     return root
 
 
@@ -75,6 +79,11 @@ def configure(args, cases):
 
 
 def execute(args):
+    if args.command == "report":
+        if args.run.resolve() == args.out.resolve():
+            raise ValueError("output would overwrite the run")
+        artifacts.write(args.out, render(artifacts.read(args.run)))
+        return 0
     if args.command == "compare":
         changes = compare(artifacts.read(args.baseline), artifacts.read(args.candidate))
         if args.max_regressions is not None and args.max_regressions < 0:
