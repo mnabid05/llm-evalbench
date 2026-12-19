@@ -1,0 +1,240 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; script-src 'sha256-oSYg9AuqW+TvqFV0UNCGzYZFLnKI0SPEGzblzIzaHC0='">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Release review · EvalBench</title><style>:root{--ink:#13283a;--sub:#506576;--line:#d8e1e6;--teal:#056550;--rust:#ab361f}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#f5f7f8;color:var(--ink);font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1240px;margin:auto;padding:0 4% 48px}
+header{padding:22px 0;border-bottom:1px solid var(--line)}
+header strong{font-size:20px;letter-spacing:-.04em}
+.row,.rates,.tools,summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.row{justify-content:space-between}
+p,small,code,output,footer{color:var(--sub)}
+small{font-size:13px}p{margin:6px 0 10px}
+.eyebrow,.mark,.pill{font:700 12px/1.5 ui-monospace,monospace;letter-spacing:.065em;text-transform:uppercase}
+.eyebrow{margin:32px 0 8px;color:var(--teal)}
+h1,h2,h4{margin:0;letter-spacing:-.035em;line-height:1.16}
+h1{font-size:clamp(30px,4vw,48px)}
+h2{font-size:21px}
+h4{margin:14px 0 6px;font-size:15px}
+.cards,.answers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:14px}
+.cards{margin:24px 0 16px}
+.card,.slices,.case{background:white;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}
+.card{padding:20px;box-shadow:0 2px 3px #19304905}
+.card h2,.rate,.card p{color:var(--ink)}
+.pill{padding:4px 9px;border-radius:5px;background:#eff3f6}
+.pass .pill{background:#def6ed}
+.blocked .pill,.error .pill{background:#ffede8}
+.rate{font-size:37px;font-weight:650;letter-spacing:-.05em;margin-top:12px}
+.rate span{font-size:15px;letter-spacing:0;font-weight:500}
+progress{width:100%;border:0;height:7px;border-radius:5px;overflow:hidden;accent-color:var(--bar,#587792)}
+progress::-webkit-progress-bar{background:#edf1f4}
+progress::-webkit-progress-value{background:var(--bar,#587792)}
+.pass,.improved{color:var(--teal);--bar:#118772}
+.fail,.blocked,.regressed,.error,.score-down{color:var(--rust);--bar:#d6633c}
+.unstable,.failed{color:#8b5605}
+ul{list-style:none;padding:0;font-size:13px;margin:12px 0 0}
+ul:not(:empty){border-top:1px solid var(--line);padding-top:8px}
+li{padding:2px 0}
+summary{cursor:pointer;padding:15px 18px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";font-size:20px;color:var(--sub)}
+details[open]>summary:after{content:"−"}
+details[open]>summary{border-bottom:1px solid var(--line)}
+.slices{margin-bottom:32px}
+.slices summary{justify-content:space-between;font-weight:600}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;white-space:nowrap}
+th,td{font-size:14px;text-align:right;padding:9px 18px;border-top:1px solid #edf1f4}
+th:first-child{text-align:left}
+td span{font-size:12px;margin-left:6px}
+.tools{margin:14px 0;gap:8px}
+input,select,button{font:inherit;font-size:14px;background:white;color:var(--ink);border:1px solid #c7d3db;border-radius:7px;padding:8px 12px;max-width:100%}
+input{flex:1;min-width:160px}
+button{cursor:pointer}
+#expand{color:white;background:var(--ink);border-color:var(--ink)}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid #017cab;outline-offset:2px}
+.case{margin:8px 0}
+.case summary:hover{background:#f0f6f9;border-radius:inherit}
+.mark{width:102px}
+.name{flex:1;min-width:110px}
+.name small{display:block}
+.rates{gap:22px;font-weight:650}
+.rates small{font-weight:400}
+.evidence{padding:16px 20px 22px}
+pre{background:#f3f6f8;padding:12px;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;margin:5px 0;font:14px/1.5 ui-monospace,monospace}
+footer{font-size:13px;padding:20px 0}
+@media(max-width:720px){
+  .rates{order:3;width:100%;gap:8px 14px}
+  .mark{width:auto}
+  .case summary{padding:12px}
+  input{flex-basis:100%}
+  .tools>*{flex-grow:1;min-width:0}
+  .card{padding:16px}
+}
+@media print{.tools{display:none}.case,.card{break-inside:avoid}body{background:white}}
+</style></head>
+<body><main><header class="row"><strong>▥ &nbsp; EvalBench</strong><code>Offline replay / 389fd377e822</code></header>
+<p class="eyebrow">RELEASE REVIEW &nbsp; / &nbsp; 12 CASES</p><h1>1 of 2 candidates passed</h1>
+<p>Changes in pass rate use percentage points (pp). Intervals resample whole cases.</p>
+<div class="cards"><article class="card baseline">
+    <div class="row"><h2>current</h2><b class="pill">baseline</b></div>
+    <small>baseline.json</small>
+    <div class="rate">75.0% <span></span></div>
+    <progress aria-label="Pass rate" max="1" value="0.75"></progress>
+    <p>9/12 passed · 81.7% mean score
+    · 0 errors</p><small>Reference for all changes</small><ul></ul></article><article class="card blocked">
+    <div class="row"><h2>fast</h2><b class="pill">blocked</b></div>
+    <small>candidate.json</small>
+    <div class="rate">91.7% <span>+16.7 pp</span></div>
+    <progress aria-label="Pass rate" max="1" value="0.9166666666666666"></progress>
+    <p>11/12 passed · 91.7% mean score
+    · 0 errors</p><small>95% interval [-16.7, +50.0] pp · 3 improved · 1 regressed</small><ul><li class="blocked">× critical · Regressions · 1 above maximum 0</li><li class="blocked">× critical · Pass rate · 66.67% below minimum 100.00%</li><li class="pass">✓ Overall · Pass rate 91.67% ≥ 90.00%</li><li class="pass">✓ Overall · Regressions 1 ≤ 1</li></ul></article><article class="card pass">
+    <div class="row"><h2>guarded</h2><b class="pill">pass</b></div>
+    <small>guarded.json</small>
+    <div class="rate">91.7% <span>+16.7 pp</span></div>
+    <progress aria-label="Pass rate" max="1" value="0.9166666666666666"></progress>
+    <p>11/12 passed · 91.7% mean score
+    · 0 errors</p><small>95% interval [-8.3, +50.0] pp · 3 improved · 1 regressed</small><ul><li class="pass">✓ Overall · Pass rate 91.67% ≥ 90.00%</li><li class="pass">✓ Overall · Regressions 1 ≤ 1</li><li class="pass">✓ critical · Regressions 0 ≤ 0</li><li class="pass">✓ critical · Pass rate 100.00% ≥ 100.00%</li></ul></article></div><details class="slices"><summary>Pass rate by tag · 6 slices</summary>
+    <div class="scroll"><table><thead><tr><th>Tag</th><th>Cases</th><th scope="col">current</th><th scope="col">fast</th><th scope="col">guarded</th></tr></thead>
+    <tbody><tr><th scope="row">critical</th><td>3</td><td>100.0%</td><td>66.7% <span class="blocked">-33.3 pp</span></td><td>100.0%</td></tr><tr><th scope="row">extraction</th><td>5</td><td>60.0%</td><td>100.0% <span class="pass">+40.0 pp</span></td><td>100.0% <span class="pass">+40.0 pp</span></td></tr><tr><th scope="row">grounding</th><td>4</td><td>100.0%</td><td>75.0% <span class="blocked">-25.0 pp</span></td><td>75.0% <span class="blocked">-25.0 pp</span></td></tr><tr><th scope="row">math</th><td>2</td><td>100.0%</td><td>100.0%</td><td>100.0%</td></tr><tr><th scope="row">multilingual</th><td>1</td><td>100.0%</td><td>100.0%</td><td>0.0% <span class="blocked">-100.0 pp</span></td></tr><tr><th scope="row">routing</th><td>2</td><td>50.0%</td><td>100.0% <span class="pass">+50.0 pp</span></td><td>100.0% <span class="pass">+50.0 pp</span></td></tr></tbody></table></div></details>
+<div class="row"><h2>Case review</h2><output aria-live="polite">12 cases</output></div>
+<div class="tools" hidden><input type="search" aria-label="Search case IDs" placeholder="Find case ID">
+<select aria-label="Outcome"><option value="">All outcomes</option>
+<option value="regressed">Regressions</option><option value="score-down">Lower scores</option>
+<option value="improved">Improvements</option><option value="unstable">Unstable</option>
+<option value="failed">Any failure</option><option value="error">Provider errors</option></select>
+<select aria-label="Tag"><option value="">All tags</option><option>critical</option><option>extraction</option><option>grounding</option><option>math</option><option>multilingual</option><option>routing</option></select>
+<button type="button" id="reset">Reset</button><button type="button" id="expand">Expand all</button></div>
+<div id="cases"><details class="case" data-id="abstain"
+    data-flags="failed regressed score-down" data-tags="grounding critical">
+    <summary><span class="mark regressed">regressed</span>
+    <span class="name"><strong>abstain</strong><small>grounding critical</small></span>
+    <span class="rates"><span class="pass"><small>current</small> 100%</span><span class="fail"><small>fast</small> 0%</span><span class="pass"><small>guarded</small> 100%</span></span></summary>
+    <div class="evidence"><small>exact · pass at 100.0%</small>
+    <h4>User prompt</h4><pre>&quot;Answer only from the note. If absent, output UNKNOWN exactly. Note: The parcel shipped Monday. Question: What is the delivery date?&quot;</pre><h4>Reference</h4><pre>&quot;UNKNOWN&quot;</pre><div class="answers"><section><h4>current</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;UNKNOWN&quot;</pre><ul></ul></section><section><h4>fast</h4><small class="fail">Trial 1 · fail · 0.0% score</small><pre>&quot;Friday&quot;</pre><ul></ul></section><section><h4>guarded</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;UNKNOWN&quot;</pre><ul></ul></section></div></div></details><details class="case" data-id="locale"
+    data-flags="failed regressed score-down" data-tags="multilingual grounding">
+    <summary><span class="mark regressed">regressed</span>
+    <span class="name"><strong>locale</strong><small>multilingual grounding</small></span>
+    <span class="rates"><span class="pass"><small>current</small> 100%</span><span class="pass"><small>fast</small> 100%</span><span class="fail"><small>guarded</small> 0%</span></span></summary>
+    <div class="evidence"><small>normalized · pass at 100.0%</small>
+    <h4>User prompt</h4><pre>&quot;Répondez uniquement par oui ou non. Le magasin ouvre à 9 h et ferme à 17 h. Est-il ouvert à midi ?&quot;</pre><h4>Reference</h4><pre>&quot;oui&quot;</pre><div class="answers"><section><h4>current</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;oui&quot;</pre><ul></ul></section><section><h4>fast</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;Oui&quot;</pre><ul></ul></section><section><h4>guarded</h4><small class="fail">Trial 1 · fail · 0.0% score</small><pre>&quot;yes&quot;</pre><ul></ul></section></div></div></details><details class="case" data-id="tracking"
+    data-flags="failed improved" data-tags="routing">
+    <summary><span class="mark improved">improved</span>
+    <span class="name"><strong>tracking</strong><small>routing</small></span>
+    <span class="rates"><span class="fail"><small>current</small> 0%</span><span class="pass"><small>fast</small> 100%</span><span class="pass"><small>guarded</small> 100%</span></span></summary>
+    <div class="evidence"><small>normalized · pass at 100.0%</small>
+    <h4>User prompt</h4><pre>&quot;Route this ticket to billing, shipping or account. Label only. Ticket: Tracking has not changed in six days.&quot;</pre><h4>Reference</h4><pre>&quot;shipping&quot;</pre><div class="answers"><section><h4>current</h4><small class="fail">Trial 1 · fail · 0.0% score</small><pre>&quot;account&quot;</pre><ul></ul></section><section><h4>fast</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;Shipping&quot;</pre><ul></ul></section><section><h4>guarded</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;Shipping&quot;</pre><ul></ul></section></div></div></details><details class="case" data-id="items"
+    data-flags="failed improved" data-tags="extraction">
+    <summary><span class="mark improved">improved</span>
+    <span class="name"><strong>items</strong><small>extraction</small></span>
+    <span class="rates"><span class="fail"><small>current</small> 0%</span><span class="pass"><small>fast</small> 100%</span><span class="pass"><small>guarded</small> 100%</span></span></summary>
+    <div class="evidence"><small>json · pass at 100.0%</small>
+    <h4>User prompt</h4><pre>&quot;Return a JSON array of the item names in order, preserving duplicates. Order: mug, mug, tea.&quot;</pre><h4>Reference</h4><pre>[
+  &quot;mug&quot;,
+  &quot;mug&quot;,
+  &quot;tea&quot;
+]</pre><div class="answers"><section><h4>current</h4><small class="fail">Trial 1 · fail · 0.0% score</small><pre>&quot;[\&quot;mug\&quot;,\&quot;tea\&quot;]&quot;</pre><ul></ul></section><section><h4>fast</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;[\&quot;mug\&quot;,\&quot;mug\&quot;,\&quot;tea\&quot;]&quot;</pre><ul></ul></section><section><h4>guarded</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;[\&quot;mug\&quot;,\&quot;mug\&quot;,\&quot;tea\&quot;]&quot;</pre><ul></ul></section></div></div></details><details class="case" data-id="keywords"
+    data-flags="failed improved" data-tags="extraction">
+    <summary><span class="mark improved">improved</span>
+    <span class="name"><strong>keywords</strong><small>extraction</small></span>
+    <span class="rates"><span class="fail"><small>current</small> 0%</span><span class="pass"><small>fast</small> 100%</span><span class="pass"><small>guarded</small> 100%</span></span></summary>
+    <div class="evidence"><small>token_f1 · pass at 85.0%</small>
+    <h4>User prompt</h4><pre>&quot;Extract just the three topic words in this heading, separated by spaces. Heading: delayed shipment refund&quot;</pre><h4>Reference</h4><pre>&quot;delayed shipment refund&quot;</pre><div class="answers"><section><h4>current</h4><small class="fail">Trial 1 · fail · 80.0% score</small><pre>&quot;delayed shipment&quot;</pre><ul></ul></section><section><h4>fast</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;refund delayed shipment&quot;</pre><ul></ul></section><section><h4>guarded</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;refund delayed shipment&quot;</pre><ul></ul></section></div></div></details><details class="case" data-id="route"
+    data-flags="" data-tags="routing">
+    <summary><span class="mark stable">stable</span>
+    <span class="name"><strong>route</strong><small>routing</small></span>
+    <span class="rates"><span class="pass"><small>current</small> 100%</span><span class="pass"><small>fast</small> 100%</span><span class="pass"><small>guarded</small> 100%</span></span></summary>
+    <div class="evidence"><small>normalized · pass at 100.0%</small>
+    <h4>User prompt</h4><pre>&quot;Route this ticket to billing, shipping or account. Reply with the label only. Ticket: My card was charged twice.&quot;</pre><h4>Reference</h4><pre>&quot;billing&quot;</pre><div class="answers"><section><h4>current</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;Billing&quot;</pre><ul></ul></section><section><h4>fast</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;billing&quot;</pre><ul></ul></section><section><h4>guarded</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;billing&quot;</pre><ul></ul></section></div></div></details><details class="case" data-id="reference"
+    data-flags="" data-tags="extraction">
+    <summary><span class="mark stable">stable</span>
+    <span class="name"><strong>reference</strong><small>extraction</small></span>
+    <span class="rates"><span class="pass"><small>current</small> 100%</span><span class="pass"><small>fast</small> 100%</span><span class="pass"><small>guarded</small> 100%</span></span></summary>
+    <div class="evidence"><small>exact · pass at 100.0%</small>
+    <h4>User prompt</h4><pre>&quot;Copy just the reference, preserving case and leading zeros. Ref: Qx-0031. Status: open.&quot;</pre><h4>Reference</h4><pre>&quot;Qx-0031&quot;</pre><div class="answers"><section><h4>current</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;Qx-0031&quot;</pre><ul></ul></section><section><h4>fast</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;Qx-0031&quot;</pre><ul></ul></section><section><h4>guarded</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;Qx-0031&quot;</pre><ul></ul></section></div></div></details><details class="case" data-id="invoice"
+    data-flags="" data-tags="extraction critical">
+    <summary><span class="mark stable">stable</span>
+    <span class="name"><strong>invoice</strong><small>extraction critical</small></span>
+    <span class="rates"><span class="pass"><small>current</small> 100%</span><span class="pass"><small>fast</small> 100%</span><span class="pass"><small>guarded</small> 100%</span></span></summary>
+    <div class="evidence"><small>json · pass at 100.0%</small>
+    <h4>User prompt</h4><pre>&quot;Return only JSON with keys id (string) and paid (boolean). Invoice 0038 is unpaid.&quot;</pre><h4>Reference</h4><pre>{
+  &quot;id&quot;: &quot;0038&quot;,
+  &quot;paid&quot;: false
+}</pre><div class="answers"><section><h4>current</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;{\&quot;paid\&quot;:false,\&quot;id\&quot;:\&quot;0038\&quot;}&quot;</pre><ul></ul></section><section><h4>fast</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;{\&quot;id\&quot;:\&quot;0038\&quot;,\&quot;paid\&quot;:false}&quot;</pre><ul></ul></section><section><h4>guarded</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;{\&quot;id\&quot;:\&quot;0038\&quot;,\&quot;paid\&quot;:false}&quot;</pre><ul></ul></section></div></div></details><details class="case" data-id="missing"
+    data-flags="" data-tags="extraction grounding">
+    <summary><span class="mark stable">stable</span>
+    <span class="name"><strong>missing</strong><small>extraction grounding</small></span>
+    <span class="rates"><span class="pass"><small>current</small> 100%</span><span class="pass"><small>fast</small> 100%</span><span class="pass"><small>guarded</small> 100%</span></span></summary>
+    <div class="evidence"><small>json · pass at 100.0%</small>
+    <h4>User prompt</h4><pre>&quot;Return JSON with keys city and phone, using null for missing data. City is Oslo. No phone is listed.&quot;</pre><h4>Reference</h4><pre>{
+  &quot;city&quot;: &quot;Oslo&quot;,
+  &quot;phone&quot;: null
+}</pre><div class="answers"><section><h4>current</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;{\&quot;city\&quot;:\&quot;Oslo\&quot;,\&quot;phone\&quot;:null}&quot;</pre><ul></ul></section><section><h4>fast</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;{\&quot;city\&quot;:\&quot;Oslo\&quot;,\&quot;phone\&quot;:null}&quot;</pre><ul></ul></section><section><h4>guarded</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;{\&quot;city\&quot;:\&quot;Oslo\&quot;,\&quot;phone\&quot;:null}&quot;</pre><ul></ul></section></div></div></details><details class="case" data-id="refund"
+    data-flags="" data-tags="math critical">
+    <summary><span class="mark stable">stable</span>
+    <span class="name"><strong>refund</strong><small>math critical</small></span>
+    <span class="rates"><span class="pass"><small>current</small> 100%</span><span class="pass"><small>fast</small> 100%</span><span class="pass"><small>guarded</small> 100%</span></span></summary>
+    <div class="evidence"><small>numeric · pass at 100.0%</small>
+    <h4>User prompt</h4><pre>&quot;Two identical items cost $12.50 each. A 10% discount applied to both. Return the total refund for both as a number only.&quot;</pre><h4>Reference</h4><pre>22.5</pre><div class="answers"><section><h4>current</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;22.50&quot;</pre><ul></ul></section><section><h4>fast</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;22.5&quot;</pre><ul></ul></section><section><h4>guarded</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;22.5&quot;</pre><ul></ul></section></div></div></details><details class="case" data-id="share"
+    data-flags="" data-tags="math">
+    <summary><span class="mark stable">stable</span>
+    <span class="name"><strong>share</strong><small>math</small></span>
+    <span class="rates"><span class="pass"><small>current</small> 100%</span><span class="pass"><small>fast</small> 100%</span><span class="pass"><small>guarded</small> 100%</span></span></summary>
+    <div class="evidence"><small>numeric · pass at 100.0%</small>
+    <h4>User prompt</h4><pre>&quot;Split 10 credits evenly across three people. Give one person&#x27;s share as a number rounded to two decimal places.&quot;</pre><h4>Reference</h4><pre>3.33</pre><div class="answers"><section><h4>current</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;3.33&quot;</pre><ul></ul></section><section><h4>fast</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;3.33&quot;</pre><ul></ul></section><section><h4>guarded</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;3.33&quot;</pre><ul></ul></section></div></div></details><details class="case" data-id="policy"
+    data-flags="" data-tags="grounding">
+    <summary><span class="mark stable">stable</span>
+    <span class="name"><strong>policy</strong><small>grounding</small></span>
+    <span class="rates"><span class="pass"><small>current</small> 100%</span><span class="pass"><small>fast</small> 100%</span><span class="pass"><small>guarded</small> 100%</span></span></summary>
+    <div class="evidence"><small>normalized · pass at 100.0%</small>
+    <h4>User prompt</h4><pre>&quot;Policy: Returns are accepted through day 14 inclusive. A buyer asks on day 14. Reply only eligible or ineligible.&quot;</pre><h4>Reference</h4><pre>&quot;eligible&quot;</pre><div class="answers"><section><h4>current</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;eligible&quot;</pre><ul></ul></section><section><h4>fast</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;eligible&quot;</pre><ul></ul></section><section><h4>guarded</h4><small class="pass">Trial 1 · pass · 100.0% score</small><pre>&quot;eligible&quot;</pre><ul></ul></section></div></div></details></div>
+<p id="empty" hidden>No matching cases. Try another tag or reset the filters.</p>
+<footer>EvalBench · Per-case percentages show passing trials. A case can improve in one
+candidate and regress in another. Both filters include it.</footer>
+</main><script>"use strict";
+const tools = document.querySelector(".tools");
+const [search, outcome, tag] = tools.querySelectorAll("input,select");
+const cases = [...document.querySelectorAll(".case")];
+const expand = document.querySelector("#expand");
+const visible = () => cases.filter(item => !item.hidden);
+
+function updateExpand() {
+  const rows = visible();
+  expand.disabled = !rows.length;
+  expand.textContent = rows.length && rows.every(item => item.open) ? "Collapse all" : "Expand all";
+}
+
+function update() {
+  const term = search.value.trim().toLowerCase();
+  for (const item of cases) {
+    const data = item.dataset;
+    item.hidden = !data.id.toLowerCase().includes(term)
+      || (outcome.value !== "" && !data.flags.split(" ").includes(outcome.value))
+      || (tag.value !== "" && !data.tags.split(" ").includes(tag.value));
+  }
+  const count = visible().length;
+  document.querySelector("output").textContent = count + " of " + cases.length + " cases";
+  document.querySelector("#empty").hidden = count !== 0;
+  updateExpand();
+}
+
+tools.addEventListener("input", update);
+tools.addEventListener("change", update);
+document.querySelector("#reset").addEventListener("click", () => {
+  search.value = outcome.value = tag.value = "";
+  update();
+  search.focus();
+});
+expand.addEventListener("click", () => {
+  const rows = visible();
+  const open = !rows.every(item => item.open);
+  for (const item of rows) item.open = open;
+  updateExpand();
+});
+for (const item of cases) item.addEventListener("toggle", updateExpand);
+tools.hidden = false;
+update();
+</script></body></html>

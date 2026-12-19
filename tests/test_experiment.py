@@ -141,3 +141,11 @@ class Experiment(unittest.TestCase):
         for changed in [dict(endpoint="https://other.org"), dict(endpoint=endpoint, capture=True)]:
             with self.assertRaisesRegex(ValueError, "incompatible"):
                 experiment.prepare(path, resume_from=self.out, **changed)
+
+    def test_published_demo_matches_current_renderer(self):
+        plan = experiment.prepare(EXAMPLES / "release.toml", capture=True)
+        experiment.execute(plan, self.out)
+        expected = EXAMPLES.parent / "docs" / "release-review.html"
+        self.assertEqual((self.out / "index.html").read_text(encoding="utf-8"),
+                         expected.read_text(encoding="utf-8"),
+                         "Regenerate docs/release-review.html after changing the demo.")
