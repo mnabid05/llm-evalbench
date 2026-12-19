@@ -3,6 +3,10 @@
 import re
 from decimal import Decimal, InvalidOperation, Overflow
 
+import json
+
+from .cases import decode
+
 from .cases import Case
 
 
@@ -27,6 +31,13 @@ def score(case: Case, output: str) -> float:
                     return float(actual == target)
                 return float(abs(actual - target) <= limit)
             except (InvalidOperation, Overflow):
+                return 0.0
+        case "json":
+            try:
+                parsed = decode(output)
+                return float(json.dumps(parsed, sort_keys=True)
+                             == json.dumps(case.expected, sort_keys=True))
+            except (ValueError, RecursionError):
                 return 0.0
         case _:
             raise ValueError(f"unknown metric {case.metric!r}")

@@ -18,3 +18,9 @@ class Grading(unittest.TestCase):
         self.assertEqual(score(case, "4e-1"), 1)
         for answer in ("0.401", "NaN", "0.3kg", "Infinity", "0.3_0"):
             self.assertEqual(score(case, answer), 0)
+
+    def test_json_rejects_duplicate_keys_and_bool_as_int(self):
+        case = Case("a", "extract", {"a": 1, "b": False}, "json")
+        self.assertEqual(score(case, '{"b":false, "a":1}'), 1)
+        for answer in ('{"a":1,"b":0}', '{"a":0,"a":1,"b":false}', "bad", "NaN"):
+            self.assertEqual(score(case, answer), 0)
