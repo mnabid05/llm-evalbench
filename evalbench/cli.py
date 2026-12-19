@@ -1,0 +1,94 @@
+"""Command-line interface. Network access requires an explicit endpoint."""
+
+import argparse
+import hashlib
+import json
+import os
+import sys
+from pathlib import Path
+
+from . import __version__, artifacts
+from .chat import Chat
+from .compare import compare
+from .providers import replay, retry
+from .runner import evaluate
+from .suite import fingerprint, load
+
+
+def parser():
+    root = argparse.ArgumentParser(prog="evalbench", description=__doc__)
+    root.add_argument("--version", action="version", version=__version__)
+    commands = root.add_subparsers(dest="command", required=True)
+    validate = commands.add_parser("validate", help="check a JSONL suite")
+    run = commands.add_parser("run", help="score replayed or live responses")
+    for cmd in (validate, run):
+        cmd.add_argument("suite", type=Path)
+        cmd.add_argument("--tag", help="select one tag after validation")
+    source = run.add_mutually_exclusive_group(required=True)
+    source.add_argument("--replay", type=Path, help="JSON mapping of ids to outputs")
+    source.add_argument("--endpoint", help="full chat completions URL")
+    run.add_argument("--model")
+    run.add_argument("--system", type=Path, help="UTF-8 system prompt file")
+    run.add_argument("--key-env", help="environment variable containing the bearer token")
+    run.add_argument("--timeout", type=float, default=30, help="socket timeout in seconds")
+    run.add_argument("--retries", type=int, default=0)
+    run.add_argument("--workers", type=int, default=1)
+    run.add_argument("--repeats", type=int, default=1)
+    run.add_argument("--capture", action="store_true", help="store prompts, references and answers")
+    run.add_argument("--out", type=Path, required=True)
+    diff = commands.add_parser("compare", help="compare two compatible reports")
+    diff.add_argument("baseline", type=Path)
+    diff.add_argument("candidate", type=Path)
+    return root
+
+
+def configure(args, cases):
+    config = dict(workers=args.workers, repeats=args.repeats, capture=args.capture)
+    if args.replay:
+        if args.model or args.system or args.key_env or args.retries or args.timeout != 30:
+            raise ValueError("live options are incompatible with replay")
+        provider = replay(args.replay, cases, args.repeats)
+        config.update(source="replay", file=args.replay.name)
+    else:
+        if not args.model:
+            raise ValueError("--endpoint requires --model")
+        key = os.getenv(args.key_env) if args.key_env else None
+        if args.key_env and not key:
+            raise ValueError("requested credential variable is empty")
+        system = args.system.read_text(encoding="utf-8") if args.system else ""
+        chat = Chat(args.endpoint, args.model, key=key, system=system, timeout=args.timeout)
+        provider = retry(chat, args.retries)
+        config.update(source="chat", model=args.model, timeout=args.timeout,
+                      retries=args.retries, system_sha256=hashlib.sha256(system.encode()).hexdigest(),
+                      endpoint_sha256=hashlib.sha256(args.endpoint.encode()).hexdigest())
+    return provider, config
+
+
+def execute(args):
+    if args.command == "compare":
+        changes = compare(artifacts.read(args.baseline), artifacts.read(args.candidate))
+        print(json.dumps(changes, indent=2))
+        return 0
+    cases = load(args.suite, args.tag)
+    if args.command == "validate":
+        print(f"{len(cases)} cases · {fingerprint(cases)}")
+        return 0
+    for source in (args.suite, args.replay, args.system):
+        if source and args.out.resolve() == source.resolve():
+            raise ValueError("output would overwrite an input")
+    provider, config = configure(args, cases)
+    rows = evaluate(cases, provider, workers=args.workers, repeats=args.repeats,
+                    capture=args.capture)
+    report = artifacts.build(cases, rows, config)
+    artifacts.save(args.out, report)
+    print(json.dumps(report["summary"], indent=2))
+    return 2 if report["summary"]["overall"]["errors"] else 0
+
+
+def main(argv=None):
+    args = parser().parse_args(argv)
+    try:
+        return execute(args)
+    except (OSError, ValueError, OverflowError) as exc:
+        print(f"evalbench: {exc}", file=sys.stderr)
+        return 2

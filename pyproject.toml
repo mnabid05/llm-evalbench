@@ -12,3 +12,6 @@ dependencies = []
 
 [tool.setuptools]
 packages = ["evalbench"]
+
+[project.scripts]
+evalbench = "evalbench.cli:main"
