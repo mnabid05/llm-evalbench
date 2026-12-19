@@ -68,3 +68,17 @@ class Experiment(unittest.TestCase):
                           '[variants."../escape"]\nmodel="r"')
         with self.assertRaisesRegex(ValueError, "variant names"):
             experiment.prepare(config)
+
+    def test_ci_exports_exclude_captured_text(self):
+        from xml.etree import ElementTree as ET
+
+        plan = experiment.prepare(EXAMPLES / "release.toml", capture=True)
+        experiment.execute(plan, self.out)
+        xml = ET.parse(self.out / "junit.xml").getroot()
+        self.assertEqual(xml.attrib["tests"], "2")
+        self.assertEqual(xml.attrib["failures"], "1")
+        self.assertIn("critical", xml.find("testcase/failure").text)
+        md = (self.out / "summary.md").read_text()
+        self.assertIn("BLOCKED", md)
+        for artifact in ("summary.md", "junit.xml", "decision.json"):
+            self.assertNotIn("Friday", (self.out / artifact).read_text())

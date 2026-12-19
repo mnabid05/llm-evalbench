@@ -7,7 +7,7 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import artifacts, policy
+from . import artifacts, exports, policy
 from .cases import Case
 from .chat import Chat
 from .providers import Provider, replay_bytes, retry
@@ -137,9 +137,4 @@ def execute(plan: Plan, out: Path, max_requests=None):
             decisions[variant.name] = policy.assess(
                 runs[details["baseline"]], run, plan.gates, plan.slices
             )
-    statuses = [d["status"] for d in decisions.values()]
-    code = 2 if "error" in statuses else 1 if "blocked" in statuses else 0
-    summary = dict(schema=1, plan=details, exit_code=code, decisions=decisions,
-                   runs={name: run["summary"] for name, run in runs.items()})
-    artifacts.save(out / "decision.json", summary)
-    return summary, runs
+    return exports.publish(out, details, runs, decisions), runs

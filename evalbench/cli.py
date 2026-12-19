@@ -7,9 +7,8 @@ import os
 import sys
 from pathlib import Path
 
-from . import __version__, artifacts, experiment
+from . import __version__, artifacts, experiment, exports, policy
 from .chat import Chat
-from .compare import compare
 from .providers import replay_bytes, retry
 from .report import render
 from .runner import evaluate
@@ -49,6 +48,7 @@ def parser():
     diff = commands.add_parser("compare", help="compare two compatible reports")
     diff.add_argument("baseline", type=Path)
     diff.add_argument("candidate", type=Path)
+    diff.add_argument("--out", type=Path, help="new directory for a release review")
     diff.add_argument("--max-regressions", type=int, help="allowed number of declining cases")
     html = commands.add_parser("report", help="render a standalone HTML report")
     html.add_argument("run", type=Path)
@@ -117,11 +117,17 @@ def execute(args):
         artifacts.write(args.out, render(artifacts.read(args.run)))
         return 0
     if args.command == "compare":
-        changes = compare(artifacts.read(args.baseline), artifacts.read(args.candidate))
-        if args.max_regressions is not None and args.max_regressions < 0:
-            raise ValueError("max regressions must be nonnegative")
-        print(json.dumps(changes, indent=2))
-        if args.max_regressions is not None and len(changes["regressions"]) > args.max_regressions:
+        before, after = artifacts.read(args.baseline), artifacts.read(args.candidate)
+        gates = {} if args.max_regressions is None else {"max_regressions": args.max_regressions}
+        decision = policy.assess(before, after, gates, {})
+        if args.out:
+            args.out.mkdir(parents=True, exist_ok=False)
+            exports.publish(args.out, dict(baseline="baseline", suite=before["suite"]),
+                            {"baseline": before, "candidate": after}, {"candidate": decision})
+        if decision["status"] == "error":
+            raise ValueError("resolve provider errors before comparing runs")
+        print(json.dumps(decision["comparison"], indent=2))
+        if decision["status"] == "blocked":
             print("case regression budget exceeded", file=sys.stderr)
             return 1
         return 0
