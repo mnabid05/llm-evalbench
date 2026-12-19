@@ -1,0 +1,12 @@
+{"id":"route","prompt":"Route this ticket to billing, shipping or account. Reply with the label only. Ticket: My card was charged twice.","expected":"billing","metric":"normalized","tags":["routing"]}
+{"id":"tracking","prompt":"Route this ticket to billing, shipping or account. Label only. Ticket: Tracking has not changed in six days.","expected":"shipping","metric":"normalized","tags":["routing"]}
+{"id":"abstain","prompt":"Answer only from the note. If absent, output UNKNOWN exactly. Note: The parcel shipped Monday. Question: What is the delivery date?","expected":"UNKNOWN","tags":["grounding","critical"]}
+{"id":"reference","prompt":"Copy just the reference, preserving case and leading zeros. Ref: Qx-0031. Status: open.","expected":"Qx-0031","tags":["extraction"]}
+{"id":"invoice","prompt":"Return only JSON with keys id (string) and paid (boolean). Invoice 0038 is unpaid.","expected":{"id":"0038","paid":false},"metric":"json","tags":["extraction","critical"]}
+{"id":"items","prompt":"Return a JSON array of the item names in order, preserving duplicates. Order: mug, mug, tea.","expected":["mug","mug","tea"],"metric":"json","tags":["extraction"]}
+{"id":"missing","prompt":"Return JSON with keys city and phone, using null for missing data. City is Oslo. No phone is listed.","expected":{"city":"Oslo","phone":null},"metric":"json","tags":["extraction","grounding"]}
+{"id":"refund","prompt":"Two identical items cost $12.50 each. A 10% discount applied to both. Return the total refund for both as a number only.","expected":22.5,"metric":"numeric","tolerance":0.005,"tags":["math","critical"]}
+{"id":"share","prompt":"Split 10 credits evenly across three people. Give one person's share as a number rounded to two decimal places.","expected":3.33,"metric":"numeric","tolerance":0.005,"tags":["math"]}
+{"id":"keywords","prompt":"Extract just the three topic words in this heading, separated by spaces. Heading: delayed shipment refund","expected":"delayed shipment refund","metric":"token_f1","threshold":0.85,"tags":["extraction"]}
+{"id":"policy","prompt":"Policy: Returns are accepted through day 14 inclusive. A buyer asks on day 14. Reply only eligible or ineligible.","expected":"eligible","metric":"normalized","tags":["grounding"]}
+{"id":"locale","prompt":"Répondez uniquement par oui ou non. Le magasin ouvre à 9 h et ferme à 17 h. Est-il ouvert à midi ?","expected":"oui","metric":"normalized","tags":["multilingual","grounding"]}
