@@ -1,5 +1,6 @@
 """Run one independently graded request per case and trial."""
 
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from time import perf_counter
 
@@ -8,12 +9,17 @@ from .providers import Provider, ProviderError, Reply
 from .scoring import grade
 
 
-def evaluate(cases: list[Case], provider: Provider, *, repeats=1, workers=1, capture=False):
+def evaluate(cases: list[Case], provider: Provider, *, repeats=1, workers=1,
+             capture=False, completed=None):
+    """Bound queued work and return rows in suite order, including any verified prior rows."""
+    reused = completed or {}
     if not cases or not 1 <= repeats <= 100 or not 1 <= workers <= 32:
         raise ValueError("need cases, 1–100 repeats and 1–32 workers")
 
     def run(job):
         case, trial = job
+        if (case.id, trial) in reused:
+            return reused[case.id, trial]
         start = perf_counter()
         error = None
         try:
@@ -26,8 +32,13 @@ def evaluate(cases: list[Case], provider: Provider, *, repeats=1, workers=1, cap
 
     jobs = ((case, i) for case in cases for i in range(1, repeats + 1))
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        return list(pool.map(run, jobs))
-
+        pending, rows = deque(), []
+        for job in jobs:
+            pending.append(pool.submit(run, job))
+            if len(pending) == 2 * workers:
+                rows.append(pending.popleft().result())
+        rows.extend(future.result() for future in pending)
+        return rows
 
 
 def result(case: Case, trial: int, response: Reply, elapsed: float, error, capture: bool):

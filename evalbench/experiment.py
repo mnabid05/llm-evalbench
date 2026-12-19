@@ -4,10 +4,10 @@ import hashlib
 import os
 import re
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import artifacts, exports, policy
+from . import __version__, artifacts, exports, policy
 from .cases import Case
 from .chat import Chat
 from .providers import Provider, replay_bytes, retry
@@ -20,6 +20,7 @@ class Variant:
     name: str
     config: dict
     provider: Provider | None
+    completed: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -28,7 +29,6 @@ class Plan:
     variants: list[Variant]
     gates: dict
     slices: dict
-    inputs: set[Path]
     digest: str
 
     def describe(self):
@@ -36,8 +36,10 @@ class Plan:
         for variant in self.variants:
             config = variant.config
             n = len(self.cases) * config["repeats"]
-            calls = n * (1 + config.get("retries", 0)) if config["source"] == "chat" else 0
-            counts[variant.name] = dict(source=config["source"], trials=n, max_requests=calls)
+            remaining = n - len(variant.completed)
+            calls = remaining * (1 + config.get("retries", 0)) if config["source"] == "chat" else 0
+            counts[variant.name] = dict(source=config["source"], trials=n, reused=len(variant.completed),
+                                        max_requests=calls)
         return dict(baseline=self.variants[0].name, cases=len(self.cases),
                     suite=fingerprint(self.cases), plan_sha256=self.digest,
                     variants=counts, max_requests=sum(c["max_requests"] for c in counts.values()))
@@ -54,17 +56,14 @@ def _options(data, allowed, label):
         raise ValueError(f"invalid {label} settings, allowed fields are {sorted(allowed)}")
 
 
-def prepare(path: Path, *, endpoint=None, key_env=None, capture=False):
+def prepare(path: Path, *, endpoint=None, key_env=None, capture=False, resume_from=None):
     raw = path.read_bytes()
     data = tomllib.loads(raw.decode("utf-8"))
     _options(data, {"suite", "baseline", "repeats", "workers", "retries", "timeout",
                     "variants", "gates", "slices"}, "experiment")
-    inputs = {path.resolve()}
 
     def source(filename):
-        target = path.parent / _text(filename, "input path")
-        inputs.add(target.resolve())
-        return target
+        return path.parent / _text(filename, "input path")
 
     cases = load(source(data.get("suite")))
     gates, slices = data.get("gates", {}), data.get("slices", {})
@@ -113,7 +112,32 @@ def prepare(path: Path, *, endpoint=None, key_env=None, capture=False):
         variants.append(Variant(name, config, provider))
     if endpoint and all(v.config["source"] == "replay" for v in variants):
         raise ValueError("endpoint supplied for an offline experiment")
-    return Plan(cases, variants, gates, slices, inputs, hashlib.sha256(raw).hexdigest())
+    plan = Plan(cases, variants, gates, slices, hashlib.sha256(raw).hexdigest())
+    if resume_from is not None:
+        _reuse(plan, resume_from)
+    return plan
+
+
+def _reuse(plan, directory):
+    """Only reuse successful generations. A wrong answer is still a completed trial."""
+    suite = fingerprint(plan.cases)
+    found = False
+    for variant in plan.variants:
+        path = directory / f"run-{variant.name}.json"
+        if not path.is_file():
+            continue
+        found = True
+        previous = artifacts.read(path)
+        if (previous["version"] != __version__ or previous["suite"] != suite
+                or previous["config"] != variant.config):
+            raise ValueError(f"incompatible saved run for {variant.name}, check inputs and options")
+        if set(previous["ids"]) != {c.id for c in plan.cases}:
+            raise ValueError("saved case IDs do not match")
+        for row in previous["results"]:
+            if row["error"] is None:
+                variant.completed[row["id"], row["trial"]] = row
+    if not found:
+        raise ValueError("no matching saved variant runs")
 
 
 def execute(plan: Plan, out: Path, max_requests=None):
@@ -129,7 +153,8 @@ def execute(plan: Plan, out: Path, max_requests=None):
     for variant in plan.variants:
         cfg = variant.config
         rows = evaluate(plan.cases, variant.provider, repeats=cfg["repeats"],
-                        workers=cfg["workers"], capture=cfg["capture"])
+                        workers=cfg["workers"], capture=cfg["capture"],
+                        completed=variant.completed)
         run = artifacts.build(plan.cases, rows, cfg)
         artifacts.save(out / f"run-{variant.name}.json", run)
         runs[variant.name] = run

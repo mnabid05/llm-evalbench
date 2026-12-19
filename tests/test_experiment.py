@@ -109,3 +109,35 @@ class Experiment(unittest.TestCase):
         html = (self.out / "index.html").read_text()
         self.assertNotIn("Friday", html)
         self.assertIn("Answer omitted", html)
+
+    def test_resume_retries_only_transport_errors(self):
+        from unittest.mock import Mock
+
+        path = EXAMPLES / "live.toml"
+        endpoint = "https://example.org/chat"
+        plan = experiment.prepare(path, endpoint=endpoint)
+
+        def intermittent(key, prompt, trial):
+            if key == "abstain" and trial == 2:
+                raise ProviderError("HTTP 503")
+            return Reply("wrong but completed")
+
+        plan.variants[0].provider = intermittent
+        plan.variants[1].provider = lambda *args: Reply("wrong but completed")
+        experiment.execute(plan, self.out)
+        resumed = experiment.prepare(path, endpoint=endpoint, resume_from=self.out)
+        self.assertEqual(resumed.describe()["max_requests"], 2)
+        first = Mock(return_value=Reply("UNKNOWN"))
+        second = Mock(side_effect=AssertionError)
+        resumed.variants[0].provider = first
+        resumed.variants[1].provider = second
+        summary, runs = experiment.execute(resumed, self.root / "retry", max_requests=2)
+        self.assertEqual(first.call_count, 1)
+        self.assertEqual(first.call_args.args[0::2], ("abstain", 2))
+        second.assert_not_called()
+        self.assertEqual(summary["plan"]["variants"]["original"]["reused"], 35)
+        self.assertEqual(runs["original"]["summary"]["overall"]["errors"], 0)
+        self.assertEqual(read(self.out / "run-original.json")["summary"]["overall"]["errors"], 1)
+        for changed in [dict(endpoint="https://other.org"), dict(endpoint=endpoint, capture=True)]:
+            with self.assertRaisesRegex(ValueError, "incompatible"):
+                experiment.prepare(path, resume_from=self.out, **changed)
