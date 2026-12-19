@@ -23,3 +23,15 @@ class Runner(unittest.TestCase):
         self.assertFalse(a["passed"])
         self.assertIsNone(a["output"])
         self.assertTrue(b["passed"])
+
+    def test_partial_usage_and_mixed_outcomes(self):
+        from evalbench.summary import summarize
+
+        case = Case("x", "q", "yes", tags=("a", "b"))
+        rows = evaluate([case], lambda k, p, t: Reply("yes", 10, 2) if t == 1
+                        else Reply("no"), repeats=2)
+        stats = summarize(rows)
+        self.assertEqual(stats["tags"]["a"], stats["overall"])
+        self.assertEqual(stats["overall"]["unstable_cases"], 1)
+        self.assertEqual(stats["overall"]["usage_trials"], 1)
+        self.assertEqual(stats["overall"]["pass_rate"], 0.5)
