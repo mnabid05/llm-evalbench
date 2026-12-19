@@ -29,3 +29,26 @@ jobs:
           evalbench run examples/support.jsonl --replay examples/candidate.json --out runs/next.json --min-pass 0.90
           evalbench report runs/next.json --out runs/report.html
           evalbench compare runs/base.json runs/next.json --max-regressions 1
+      - name: Verify installed experiment and expected blocked release
+        run: |
+          cd "$RUNNER_TEMP"
+          code=0
+          evalbench experiment "$GITHUB_WORKSPACE/examples/release.toml" --capture --out "$GITHUB_WORKSPACE/runs/demo" || code=$?
+          test "$code" -eq 1
+          cat "$GITHUB_WORKSPACE/runs/demo/summary.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Exercise synthetic desktop and mobile reviews in Chrome
+        if: matrix.python == '3.14'
+        run: |
+          python -m pip install 'playwright>=1.50,<2'
+          python checks/review_smoke.py
+      - name: Attach the synthetic release review
+        if: matrix.python == '3.14' && github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: evalbench-demo
+          path: |
+            runs/demo/index.html
+            runs/demo/summary.md
+            runs/demo/decision.json
+            runs/demo/junit.xml
+          if-no-files-found: error
