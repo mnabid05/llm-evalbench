@@ -1,15 +1,11 @@
 """Pure graders. Every score is in [0, 1]."""
 
-import re
-from decimal import Decimal, InvalidOperation, Overflow
-
 import json
-
-from .cases import decode
-
+import re
 from collections import Counter
+from decimal import Decimal, InvalidOperation, Overflow, localcontext
 
-from .cases import Case
+from .cases import Case, decode
 
 
 def normalize(text: str) -> str:
@@ -31,7 +27,11 @@ def score(case: Case, output: str) -> float:
                 limit = Decimal(str(case.tolerance))
                 if not limit:
                     return float(actual == target)
-                return float(abs(actual - target) <= limit)
+                # Build exact bounds from the finite JSON inputs. Avoid rounding
+                # a very long model response into the acceptance interval.
+                with localcontext() as ctx:
+                    ctx.prec = 700
+                    return float(target - limit <= actual <= target + limit)
             except (InvalidOperation, Overflow):
                 return 0.0
         case "json":

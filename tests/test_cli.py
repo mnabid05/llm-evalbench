@@ -116,3 +116,10 @@ class CLI(unittest.TestCase):
         self.assertEqual(read(self.out)["summary"]["overall"]["passed"], 1)
         for secret in ("private prompt", "private answer", "fixture-only-token"):
             self.assertNotIn(secret, self.out.read_text())
+
+    def test_missing_report_metadata(self):
+        self.assertEqual(self.run_cli("--replay", self.answers), 0)
+        doc = read(self.out)
+        del doc["results"][0]["metric"]
+        self.out.write_text(json.dumps(doc))
+        self.assertEqual(self.call("report", self.out, "--out", self.root / "report.html"), 2)

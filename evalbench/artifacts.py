@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -33,10 +34,27 @@ def save(path, run):
     write(path, json.dumps(run, indent=2, allow_nan=False) + "\n")
 
 
+def _check_row(row):
+    if (not isinstance(row["id"], str) or type(row["trial"]) is not int
+            or not isinstance(row["metric"], str)
+            or not isinstance(row["tags"], list)
+            or not all(isinstance(t, str) for t in row["tags"])
+            or type(row["threshold"]) not in (int, float)
+            or type(row["latency_ms"]) not in (int, float) or row["latency_ms"] < 0
+            or (row["error"] is not None and not isinstance(row["error"], str))):
+        raise ValueError("invalid trial metadata")
+    for key in ("input_tokens", "output_tokens"):
+        if row[key] is not None and (type(row[key]) is not int or row[key] < 0):
+            raise ValueError("invalid usage")
+
+
 def read(path: Path):
     run = decode(path.read_text(encoding="utf-8"))
     try:
-        if run["schema"] != 1 or not run["suite"] or not run["version"]:
+        if (run["schema"] != 1 or not re.fullmatch("[a-f0-9]{64}", run["suite"])
+                or not isinstance(run["created"], str) or not isinstance(run["version"], str)
+                or not isinstance(run["ids"], list) or not isinstance(run["results"], list)
+                or not all(isinstance(run["config"].get(k, ""), str) for k in ("file", "model"))):
             raise ValueError("unsupported report")
         repeats = run["config"]["repeats"]
         ids, rows = run["ids"], run["results"]
@@ -45,6 +63,7 @@ def read(path: Path):
             raise ValueError("invalid trial count")
         pairs = {(key, i) for key in ids for i in range(1, repeats + 1)}
         for row in rows:
+            _check_row(row)
             pairs.remove((row["id"], row["trial"]))
             score, threshold = row["score"], row["threshold"]
             if (type(score) not in (float, int) or not 0 <= score <= 1

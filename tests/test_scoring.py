@@ -30,3 +30,7 @@ class Grading(unittest.TestCase):
         self.assertAlmostEqual(score(case, "Red red blue"), 0.8)
         self.assertEqual(score(case, ""), 0)
         self.assertEqual(score(Case("b", "empty", "", "token_f1"), ""), 1)
+
+    def test_long_answer_just_beyond_tolerance(self):
+        case = Case("x", "round", 0.3, "numeric", tolerance=0.1)
+        self.assertEqual(score(case, "0.4000000000000000000000000000001"), 0)
