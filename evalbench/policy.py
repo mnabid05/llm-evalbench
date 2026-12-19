@@ -46,4 +46,4 @@ def assess(before, after, gates, slices):
                 passed = actual <= limit
             results.append(dict(tag=tag, rule=name, actual=actual, limit=limit, passed=passed))
     status = "pass" if all(r["passed"] for r in results) else "blocked"
-    return dict(status=status, comparison=diff, rules=results)
+    return dict(status=status if results else "review", comparison=diff, rules=results)

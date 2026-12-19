@@ -14,9 +14,10 @@ def rule_text(rule):
     actual, limit = rule["actual"], rule["limit"]
     if floor:
         actual, limit = f"{actual:.2%}", f"{limit:.2%}"
-    return f"{label} {actual} {'≥' if floor else '≤'} {limit}" if rule["passed"] else (
-        f"{label} {actual} missed the {'minimum' if floor else 'maximum'} of {limit}"
-    )
+    if rule["passed"]:
+        return f"{label} {actual} {'≥' if floor else '≤'} {limit}"
+    relation = "below minimum" if floor else "above maximum"
+    return f"{label} · {actual} {relation} {limit}"
 
 
 def markdown(summary):
@@ -33,8 +34,6 @@ def markdown(summary):
         delta = f"{diff['delta'] * 100:+.2f} pp" if diff else "—"
         declines = str(len(diff["regressions"])) if diff else "—"
         status = item.get("status", "baseline").upper()
-        if status == "PASS" and not item.get("rules"):
-            status = "REVIEW"
         rows.append(f"| {name} | {status} | {stats['pass_rate']:.1%} | "
                     f"{stats['mean_score']:.1%} | {delta} | {declines} |")
         if item.get("errors"):
@@ -45,7 +44,7 @@ def markdown(summary):
                            f"[{lo * 100:+.1f}, {hi * 100:+.1f}] pp.")
             if diff["regressions"]:
                 details.append("  - Regressions in " + ", ".join(
-                    f"\u0060{k}\u0060" for k in diff["regressions"]))
+                    f"`{k}`" for k in diff["regressions"]))
         for rule in item.get("rules", []):
             if not rule["passed"]:
                 details.append(f"  - **{rule['tag'] or 'overall'}** · {rule_text(rule)}.")
@@ -55,11 +54,14 @@ def markdown(summary):
 def junit(summary):
     items = summary["decisions"]
     suite = ET.Element("testsuite", name="EvalBench", tests=str(len(items)),
+                       skipped=str(sum(d["status"] == "review" for d in items.values())),
                        failures=str(sum(d["status"] == "blocked" for d in items.values())),
                        errors=str(sum(d["status"] == "error" for d in items.values())))
     for name, item in items.items():
         test = ET.SubElement(suite, "testcase", classname="release", name=name)
-        if item["status"] == "error":
+        if item["status"] == "review":
+            ET.SubElement(test, "skipped", message="No release criteria configured")
+        elif item["status"] == "error":
             ET.SubElement(test, "error", message="Provider errors invalidated the comparison")
         elif item["status"] == "blocked":
             reasons = [f"{r['tag'] or 'overall'} · {rule_text(r)}" for r in item["rules"]

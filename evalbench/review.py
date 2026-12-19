@@ -22,8 +22,6 @@ def _value(value):
 
 def _card(name, stats, decision, run):
     status = decision.get("status", "baseline")
-    if status == "pass" and not decision.get("rules"):
-        status = "review"
     diff = decision.get("comparison")
     if diff:
         lo, hi = diff["bootstrap_95"]
@@ -157,7 +155,7 @@ def render(summary, runs):
     title = f"{statuses.count('pass')} of {total} candidates passed"
     if total == 1:
         title = {"pass": "Candidate passed", "blocked": "Candidate blocked",
-                 "error": "Comparison unavailable"}[statuses[0]]
+                 "review": "Comparison only", "error": "Comparison unavailable"}[statuses[0]]
     if not any(d["rules"] for d in summary["decisions"].values()) and "error" not in statuses:
         title = "Comparison only · no release rules"
     source = "Offline replay" if all(r["config"].get("source") == "replay"

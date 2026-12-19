@@ -179,3 +179,12 @@ class CLI(unittest.TestCase):
         self.assertEqual(self.call("focus", self.suite, self.out, "--out", self.root / "x"), 2)
         self.assertEqual(self.call("focus", target, self.out, "--out", self.root / "x"), 2)
         self.assertFalse((self.root / "x").exists())
+
+    def test_no_implicit_release_approval(self):
+        self.assertEqual(self.run_cli("--replay", self.answers), 0)
+        folder = self.root / "comparison"
+        self.assertEqual(self.call("compare", self.out, self.out, "--out", folder), 0)
+        doc = json.loads((folder / "decision.json").read_text())
+        self.assertEqual(doc["decisions"]["candidate"]["status"], "review")
+        self.assertIn("no release rules", (folder / "index.html").read_text())
+        self.assertIn("<skipped", (folder / "junit.xml").read_text())

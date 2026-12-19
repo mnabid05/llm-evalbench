@@ -111,7 +111,8 @@ def execute(args):
         before = artifacts.read(args.baseline) if args.baseline else None
         text = subset(cases, artifacts.read(args.candidate), before)
         artifacts.write(args.out, text)
-        print(f"Saved {text.count(chr(10))} cases to {args.out}")
+        count = len(text.splitlines())
+        print(f"Saved {count} {'case' if count == 1 else 'cases'} to {args.out}")
         return 0
     if args.command == "experiment":
         plan = experiment.prepare(args.config, endpoint=args.endpoint, key_env=args.key_env,
