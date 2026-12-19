@@ -1,0 +1,70 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from evalbench import experiment
+from evalbench.artifacts import read
+from evalbench.providers import ProviderError, Reply
+
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+
+
+class Experiment(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.out = self.root / "results"
+
+    def test_same_headline_different_decisions(self):
+        plan = experiment.prepare(EXAMPLES / "release.toml")
+        summary, runs = experiment.execute(plan, self.out, max_requests=0)
+        self.assertEqual(summary["exit_code"], 1)
+        for name, expected in [("fast", "blocked"), ("guarded", "pass")]:
+            self.assertEqual(summary["runs"][name]["overall"]["passed"], 11)
+            self.assertEqual(summary["decisions"][name]["status"], expected)
+            self.assertNotIn("output", runs[name]["results"][0])
+        self.assertEqual(json.loads((self.out / "decision.json").read_text()), summary)
+        self.assertEqual(read(self.out / "run-fast.json"), runs["fast"])
+        with self.assertRaisesRegex(ValueError, "empty output"):
+            experiment.execute(plan, self.out)
+
+    @patch("evalbench.chat.build_opener")
+    def test_plan_never_calls_live_endpoint(self, opener):
+        path = EXAMPLES / "live.toml"
+        plan = experiment.prepare(path)
+        self.assertEqual(plan.describe()["max_requests"], 144)
+        with self.assertRaisesRegex(ValueError, "endpoint"):
+            experiment.execute(plan, self.out)
+        plan = experiment.prepare(path, endpoint="https://example.org/chat")
+        with self.assertRaisesRegex(ValueError, "cap"):
+            experiment.execute(plan, self.out, 143)
+        opener.assert_not_called()
+        self.assertFalse(self.out.exists())
+
+    def test_provider_errors_invalidate_decision(self):
+        plan = experiment.prepare(EXAMPLES / "live.toml")
+
+        def fail(*args):
+            raise ProviderError("transport error")
+
+        plan.variants[0].provider = fail
+        plan.variants[1].provider = lambda *args: Reply("yes")
+        summary, _ = experiment.execute(plan, self.out)
+        self.assertEqual(summary["exit_code"], 2)
+        self.assertIsNone(summary["decisions"]["revised"]["comparison"])
+        self.assertEqual(summary["decisions"]["revised"]["errors"]["baseline"], 36)
+
+    def test_config_rejects_unknown_keys_and_unsafe_names(self):
+        for extra in ('url="https://example.org"', 'workers=true', 'baseline="other"'):
+            config = self.root / "bad.toml"
+            config.write_text(extra + '\nsuite="suite.jsonl"')
+            (self.root / "suite.jsonl").write_bytes((EXAMPLES / "support.jsonl").read_bytes())
+            with self.assertRaises(ValueError):
+                experiment.prepare(config)
+        config.write_text('suite="suite.jsonl"\nbaseline="a"\n[variants.a]\nmodel="q"\n'
+                          '[variants."../escape"]\nmodel="r"')
+        with self.assertRaisesRegex(ValueError, "variant names"):
+            experiment.prepare(config)

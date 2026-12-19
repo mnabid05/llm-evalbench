@@ -7,7 +7,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import __version__, artifacts
+from . import __version__, artifacts, experiment
 from .chat import Chat
 from .compare import compare
 from .providers import replay_bytes, retry
@@ -58,6 +58,15 @@ def parser():
     regrade.add_argument("suite", type=Path)
     regrade.add_argument("--out", type=Path, required=True)
     regrade.add_argument("--capture", action="store_true", help="retain text in the new run")
+    exp = commands.add_parser("experiment", help="compare variants from a TOML file")
+    exp.add_argument("config", type=Path)
+    mode = exp.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--plan", action="store_true", help="validate inputs and preview call counts")
+    mode.add_argument("--out", type=Path, help="new experiment directory")
+    exp.add_argument("--endpoint", help="explicit chat endpoint for live variants")
+    exp.add_argument("--key-env", help="bearer token environment variable")
+    exp.add_argument("--max-requests", type=int, help="cap all live attempts including retries")
+    exp.add_argument("--capture", action="store_true", help="keep user prompts, references and answers")
     return root
 
 
@@ -86,6 +95,15 @@ def configure(args, cases):
 
 
 def execute(args):
+    if args.command == "experiment":
+        plan = experiment.prepare(args.config, endpoint=args.endpoint, key_env=args.key_env,
+                                  capture=args.capture)
+        if args.plan:
+            print(json.dumps(plan.describe(), indent=2))
+            return 0
+        summary, _ = experiment.execute(plan, args.out, args.max_requests)
+        print(json.dumps(summary, indent=2))
+        return summary["exit_code"]
     if args.command == "rescore":
         if args.out.resolve() in (args.suite.resolve(), args.run.resolve()):
             raise ValueError("output would overwrite an input")

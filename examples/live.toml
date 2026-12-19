@@ -1,0 +1,21 @@
+suite = "support.jsonl"
+baseline = "original"
+repeats = 3
+workers = 2
+retries = 1
+
+[variants.original]
+model = "your-model-id"
+system = "Answer each support question concisely."
+
+[variants.revised]
+model = "your-model-id"
+system = "Use only the provided information. Follow requested formats and acknowledge missing evidence."
+
+[gates]
+min_pass = 0.85
+min_delta = 0
+max_unstable = 2
+
+[slices.critical]
+max_regressions = 0

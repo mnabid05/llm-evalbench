@@ -1,0 +1,14 @@
+{
+  "route": "billing",
+  "tracking": "Shipping",
+  "abstain": "UNKNOWN",
+  "reference": "Qx-0031",
+  "invoice": "{\"id\":\"0038\",\"paid\":false}",
+  "items": "[\"mug\",\"mug\",\"tea\"]",
+  "missing": "{\"city\":\"Oslo\",\"phone\":null}",
+  "refund": "22.5",
+  "share": "3.33",
+  "keywords": "refund delayed shipment",
+  "policy": "eligible",
+  "locale": "yes"
+}

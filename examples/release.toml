@@ -1,0 +1,20 @@
+suite = "support.jsonl"
+baseline = "current"
+workers = 3
+
+[variants.current]
+replay = "baseline.json"
+
+[variants.fast]
+replay = "candidate.json"
+
+[variants.guarded]
+replay = "guarded.json"
+
+[gates]
+min_pass = 0.90
+max_regressions = 1
+
+[slices.critical]
+max_regressions = 0
+min_pass = 1.0
