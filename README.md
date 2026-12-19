@@ -1,46 +1,59 @@
 # EvalBench
 
-[![checks](https://github.com/mnabid05/llm-evalbench/actions/workflows/checks.yml/badge.svg)](https://github.com/mnabid05/llm-evalbench/actions/workflows/checks.yml)
+[![Checks](https://github.com/mnabid05/llm-evalbench/actions/workflows/checks.yml/badge.svg)](https://github.com/mnabid05/llm-evalbench/actions/workflows/checks.yml)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-24558a)
+![Runtime dependencies](https://img.shields.io/badge/runtime_dependencies-0-08765e)
 
-**Which answers got worse when the average went up?** EvalBench scores LLM responses against explicit references, compares runs case by case and can block a release on a single regression. It runs with the Python standard library.
+**Two LLM candidates pass 91.7% of your tests. Which one would you ship?**
 
-[Design and scoring rules](docs/design.md) · [Example suite](examples/support.jsonl) · [CI workflow](.github/workflows/checks.yml)
+EvalBench compares model and prompt changes against a baseline, shows which answers got worse, and enforces the rules you choose for critical cases. Run it with saved responses or a chat completions endpoint. Review the results in one portable HTML file.
 
-## Try the offline example
+[Example report](docs/release-review.html) · [Experiment guide](docs/experiments.md) · [Scoring and statistics](docs/design.md) · [CI workflow](.github/workflows/checks.yml)
 
-Use Python 3.11 or later. The two response files are handwritten fixtures. No API key or installation is required.
+## A release decision in 12 cases
+
+A support assistant knows that a parcel shipped on Monday. A customer asks when it will arrive. The source gives no delivery date. The policy requires the assistant to answer `UNKNOWN` when the source lacks the answer.
+
+| Variant | Passed | Critical cases | New failure | Decision |
+| --- | ---: | ---: | --- | --- |
+| `current` | 9/12 | 3/3 | — | Baseline |
+| `fast` | 11/12 | 2/3 | Invents a Friday delivery date | **Blocked** |
+| `guarded` | 11/12 | 3/3 | Replies in English to a French question | **Pass** |
+
+Both challengers fix three cases and break one. The [example policy](examples/release.toml) allows one regression overall and zero on the `critical` tag. If language quality is critical for your product, give `multilingual` its own rule. The examples use handwritten fixtures. They demonstrate the policy without measuring real model performance.
+
+## Try it offline
+
+Clone the repo and open [docs/release-review.html](docs/release-review.html) locally, or regenerate it with Python 3.11+. No installation or credentials are needed.
 
 ```bash
 git clone https://github.com/mnabid05/llm-evalbench.git
 cd llm-evalbench
-python3 -m evalbench validate examples/support.jsonl
-python3 -m evalbench run examples/support.jsonl \
-  --replay examples/baseline.json --out runs/base.json
-python3 -m evalbench run examples/support.jsonl \
-  --replay examples/candidate.json --out runs/next.json --capture
-python3 -m evalbench compare runs/base.json runs/next.json
-python3 -m evalbench report runs/next.json --out runs/report.html
+python3 -m evalbench experiment examples/release.toml --capture --out runs/demo
 ```
 
-Open `runs/report.html` in a browser and expand the first failure. The note says the parcel shipped Monday. The candidate promises delivery on Friday without supporting evidence.
+**Expect exit code 1.** One candidate missed the release criteria. Open `runs/demo/index.html`, filter by **Regressions** and **critical**, then expand `abstain` to read all three answers. The report works offline. Each experiment also writes per-variant JSON, a decision document, a Markdown summary and JUnit XML.
 
-| Result | Baseline | Candidate |
-| --- | ---: | ---: |
-| Trials passed | 9/12 | 11/12 |
-| Pass rate | 75.0% | 91.7% |
-| Mean score | 81.7% | 91.7% |
-| Critical cases passed | 3/3 | 2/3 |
-
-The candidate fixes `tracking`, `items` and `keywords`, but regresses on `abstain`. This command deliberately exits with code 1.
+To reproduce just the regression and check a proposed fix, run these commands from the same checkout.
 
 ```bash
-python3 -m evalbench compare runs/base.json runs/next.json --max-regressions 0
+python3 -m evalbench focus examples/support.jsonl runs/demo/run-fast.json \
+  --baseline runs/demo/run-current.json --out runs/regressions.jsonl
+python3 -m evalbench run runs/regressions.jsonl --replay examples/guarded.json \
+  --min-pass 1 --out runs/fix.json
 ```
 
-## Evaluate a model
+## Evaluate your own model
 
-Supply a complete URL for a non-streaming chat completions endpoint. For a local server, substitute a model ID served by that endpoint.
+Start with one UTF-8 JSON object per line. Give each case a unique ID, a prompt and an expected value. Tags let you apply different rules to overlapping groups.
+
+```jsonl
+{"id":"route","prompt":"Route a duplicate charge. Reply billing or shipping.","metric":"normalized","expected":"billing"}
+{"id":"total","prompt":"Return 2.50 times 3 as a number only.","metric":"numeric","expected":7.5,"tolerance":0.005}
+{"id":"invoice","prompt":"Extract the unpaid invoice 0038 as JSON with id and paid.","metric":"json","expected":{"id":"0038","paid":false},"tags":["critical"]}
+```
+
+Use the [included suite](examples/support.jsonl) to get started. Substitute a model ID and endpoint served by your local model server.
 
 ```bash
 python3 -m evalbench run examples/support.jsonl \
@@ -49,39 +62,30 @@ python3 -m evalbench run examples/support.jsonl \
   --min-pass 0.90 --out runs/live.json
 ```
 
-The example makes nine calls. The provider receives a `model` and `messages` array. EvalBench reads the first choice's message content as text. Tool calls, multimodal inputs and streaming are outside this adapter's scope.
+This sends nine requests. Use HTTPS for hosted services and supply the **name** of a bearer-token environment variable with `--key-env MODEL_TOKEN`. Use `--capture` only if you can safely store user prompts, references and outputs. Reports retain IDs, labels and measurements by default. Keep sensitive data out of Git.
 
-- For a hosted endpoint, use HTTPS. If it requires a bearer token, set a local environment variable and pass its **name** with `--key-env MODEL_TOKEN`. Credentials are never loaded implicitly.
-- Pass `--system instructions.txt` to evaluate a system prompt. Keep the user suite fixed to compare two versions.
-- Use `--workers 1` through `32` and `--repeats 1` through `100`. Defaults are one each. Live requests can incur costs. Retries default to zero. Use `--retries 2` for transient errors and `--timeout 30` for a 30-second socket timeout.
-- Reports omit prompts, references and output text by default. Add `--capture` only when you can store the content safely. Run files in `runs/` are ignored by Git.
+## Pick a workflow
 
-## Write a suite
-
-Save one JSON object per line in a UTF-8 file. Give each case a unique `id`, a nonempty `prompt` and an `expected` value.
-
-```jsonl
-{"id":"copy","prompt":"Return only the code from 'Code A-03'.","expected":"A-03"}
-{"id":"divide","prompt":"Return 1/3 as a decimal only.","expected":0.3333,"metric":"numeric","tolerance":0.001,"tags":["math"]}
-{"id":"topics","prompt":"Repeat the topics: order status refund","expected":"order status refund","metric":"token_f1","threshold":0.8}
-```
-
-Choose `exact` (default), `normalized`, `numeric`, `json` or `token_f1`. The default pass threshold is 1. Numeric tolerance is absolute and defaults to 0. Use `--tag math` to select a slice. The entire suite is validated before requests start.
-
-To grade saved responses, map IDs to strings in a single JSON object. For multiple trials use one array per ID with exactly `--repeats` strings. Encode structured answers as strings containing JSON.
-
-```json
-{"copy":"A-03","divide":"0.333","topics":"refund status order"}
-```
-
-## Use in CI
-
-| Exit | Meaning |
+| Goal | Start here |
 | --- | --- |
-| 0 | Command succeeded and any configured gates passed. |
-| 1 | A run missed `--min-pass` or `--min-score`, or a comparison exceeded `--max-regressions`. |
-| 2 | Invalid input, incompatible reports, I/O failure or provider error. |
+| Compare prompts or models | [Configure variants and preview request counts](docs/experiments.md#evaluate-two-live-prompts) with `experiment --plan`. |
+| Grade saved outputs | Pass `--replay` with [answers keyed by case ID](examples/candidate.json). Supply an array per ID for repeated trials. |
+| Check several fields in one response | Use [named rubric checks](docs/design.md#grade-several-requirements-in-one-answer) for JSON paths, numeric tolerances, wording and length. |
+| Understand noisy changes | Inspect per-case pass rates, partial credit, unstable IDs and [paired bootstrap intervals](docs/design.md#reading-a-comparison). |
+| Retry provider errors | [Resume a prior experiment](docs/experiments.md#recover-after-a-provider-failure) while keeping completed trials, including wrong answers. |
+| Revise a grader | [Rescore captured responses](docs/experiments.md#revise-a-grader-without-new-calls) without new inference. |
+| Check a pull request | [Use CI gates](docs/experiments.md#ci-recipe) and keep the decision summary with the build. |
 
-Quality floors take fractions from 0 to 1. A regression is any decline in a case's pass rate across trials. Without explicit gates, grading failures appear in the report and do not fail the command. Provider errors always fail a run.
+## Exit codes
 
-For development, run `python3 -m unittest discover -v`. To install the `evalbench` command, run `python3 -m pip install .` in a virtual environment. See the [design guide](docs/design.md) for the Python adapter interface, bootstrap interval, data handling and limitations.
+| Code | Meaning |
+| --- | --- |
+| 0 | Command completed and all configured rules passed. With no rules, a comparison is marked for review. |
+| 1 | A quality floor or regression budget failed. Reports are still written. |
+| 2 | Invalid inputs, incompatible results, an I/O problem or a provider error. |
+
+## Development
+
+Run `python3 -m unittest discover -v` from the checkout. For an installed CLI, run `python3 -m pip install .` inside a virtual environment. The [checks](.github/workflows/checks.yml) exercise the installed command on Python 3.11 and 3.14 and test the review at desktop and mobile widths in Chrome.
+
+The standard-library core targets single-turn, reference-based evaluations. Use human review for ambiguous judgments or open-ended quality. See [design influences and scope](docs/design.md#design-influences) for the trade-offs.
