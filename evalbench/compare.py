@@ -1,14 +1,14 @@
 """Pair runs by case. Trial numbers do not imply matched random seeds."""
 
-from random import Random
 from collections import defaultdict
+from random import Random
 from statistics import fmean
 
 
-def _rates(run):
+def _rates(run, field="passed"):
     groups = defaultdict(list)
     for row in run["results"]:
-        groups[row["id"]].append(row["passed"])
+        groups[row["id"]].append(row[field])
     return {key: fmean(group) for key, group in groups.items()}
 
 
@@ -29,7 +29,24 @@ def compare(before, after):
     if before["summary"]["overall"]["errors"] or after["summary"]["overall"]["errors"]:
         raise ValueError("resolve provider errors before comparing runs")
     changes = {key: b[key] - a[key] for key in sorted(a)}
+    old_scores, new_scores = _rates(before, "score"), _rates(after, "score")
+    scores = {k: new_scores[k] - old_scores[k] for k in changes}
+    tags = defaultdict(set)
+    for row in after["results"]:
+        for tag in row["tags"]:
+            tags[tag].add(row["id"])
+    slices = {}
+    for tag, ids in sorted(tags.items()):
+        slices[tag] = {
+            "cases": len(ids),
+            "delta": fmean(changes[k] for k in sorted(ids)),
+            "regressions": [k for k in sorted(ids) if changes[k] < 0],
+            "improvements": [k for k in sorted(ids) if changes[k] > 0],
+        }
     return {
+        "score_changes": scores,
+        "score_delta": fmean(scores.values()),
+        "tags": slices,
         "bootstrap_95": interval(changes),
         "delta": fmean(changes.values()),
         "regressions": [k for k, d in changes.items() if d < 0],
