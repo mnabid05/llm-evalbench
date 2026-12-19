@@ -12,3 +12,9 @@ class Grading(unittest.TestCase):
         case = Case("a", "copy", "Straße eins", "normalized")
         self.assertEqual(score(case, "  STRASSE\nEins"), 1)
         self.assertEqual(score(case, "strasse zwei"), 0)
+
+    def test_numeric_inclusive_boundary(self):
+        case = Case("a", "round", 0.3, "numeric", tolerance=0.1)
+        self.assertEqual(score(case, "4e-1"), 1)
+        for answer in ("0.401", "NaN", "0.3kg", "Infinity", "0.3_0"):
+            self.assertEqual(score(case, answer), 0)
