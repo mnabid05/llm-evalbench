@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .cases import decode
-from .providers import ProviderError, Reply
+from .providers import ProviderError, Reply, TransientError
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -64,6 +64,9 @@ class Chat:
                 return unpack(raw)
         except HTTPError as exc:
             exc.close()
-            raise ProviderError(f"HTTP {exc.code}") from None
-        except (OSError, HTTPException, ValueError):
+            kind = TransientError if exc.code in {408, 429, 500, 502, 503, 504} else ProviderError
+            raise kind(f"HTTP {exc.code}") from None
+        except (OSError, HTTPException):
+            raise TransientError("transport error") from None
+        except ValueError:
             raise ProviderError("transport error") from None

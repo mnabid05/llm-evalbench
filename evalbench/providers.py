@@ -39,3 +39,25 @@ def replay(path: Path, cases: list[Case], repeats: int) -> Provider:
         return Reply(answers[key][trial - 1])
 
     return lookup
+
+
+class TransientError(ProviderError):
+    """Request may succeed if attempted again."""
+
+
+def retry(provider: Provider, retries: int) -> Provider:
+    import time
+
+    if not 0 <= retries <= 5:
+        raise ValueError("retries must be between 0 and 5")
+
+    def request(key: str, prompt: str, trial: int) -> Reply:
+        for attempt in range(retries + 1):
+            try:
+                return provider(key, prompt, trial)
+            except TransientError:
+                if attempt == retries:
+                    raise
+                time.sleep(0.5 * 2 ** attempt)
+
+    return request
