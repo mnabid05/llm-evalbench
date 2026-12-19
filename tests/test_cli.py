@@ -140,3 +140,23 @@ class CLI(unittest.TestCase):
         self.suite.write_text(json.dumps(dict(suite, prompt="changed")))
         self.assertEqual(self.call("rescore", self.out, self.suite, "--out", dest), 2)
         opener.assert_not_called()
+
+    def test_reject_malformed_evidence_and_labels(self):
+        self.assertEqual(self.run_cli("--replay", self.answers, "--capture"), 0)
+        source = read(self.out)
+        path = self.root / "bad.json"
+        for update in ({"checks": "invalid"}, {"tags": ["x", "x"]}, {"output": None},
+                       {"threshold": 0.7}, {"tags": ["injected"]}):
+            trial = dict(source["results"][0], **update)
+            path.write_text(json.dumps(dict(source, results=[trial])))
+            with self.subTest(change=update):
+                self.assertEqual(self.call("compare", self.out, path, "--out", self.root / "new"), 2)
+                self.assertFalse((self.root / "new").exists())
+
+    def test_reject_hidden_capture(self):
+        self.assertEqual(self.run_cli("--replay", self.answers, "--capture"), 0)
+        doc = read(self.out)
+        doc["config"]["capture"] = False
+        self.out.write_text(json.dumps(doc))
+        with self.assertRaisesRegex(ValueError, "capture"):
+            read(self.out)

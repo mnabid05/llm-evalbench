@@ -2,7 +2,7 @@
 
 from math import isclose
 
-from .compare import compare
+from .compare import compare, compatible
 
 
 FLOORS = {"min_pass": "pass_rate", "min_score": "mean_score", "min_delta": "delta"}
@@ -29,6 +29,7 @@ def assess(before, after, gates, slices):
     validate(gates, slices, set(after["summary"]["tags"]))
     errors = [r["summary"]["overall"]["errors"] for r in (before, after)]
     if any(errors):
+        compatible(before, after)
         return dict(status="error", comparison=None, rules=[],
                     errors={"baseline": errors[0], "candidate": errors[1]})
     diff = compare(before, after)

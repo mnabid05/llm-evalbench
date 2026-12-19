@@ -9,7 +9,7 @@ from tempfile import NamedTemporaryFile
 
 from . import __version__
 from .cases import decode
-from .suite import fingerprint
+from .suite import _label, fingerprint
 from .summary import summarize
 
 
@@ -34,11 +34,37 @@ def save(path, run):
     write(path, json.dumps(run, indent=2, allow_nan=False) + "\n")
 
 
+def _evidence(row, capture):
+    keys = {"prompt", "expected", "output"}
+    present = keys.intersection(row)
+    if (present and present != keys) or (capture is not None and capture is not bool(present)):
+        raise ValueError("capture setting and evidence disagree")
+    if present and (not isinstance(row["prompt"], str)
+                    or (row["error"] is None and not isinstance(row["output"], str))
+                    or (row["error"] is not None and row["output"] is not None)):
+        raise ValueError("invalid trial evidence")
+    checks = row.get("checks", [])
+    needs_checks = row["metric"] == "rubric" and row["error"] is None
+    if not isinstance(checks, list) or bool(checks) != needs_checks:
+        raise ValueError("missing or unexpected rubric details")
+    names = set()
+    for item in checks:
+        if (not _label(item["name"]) or item["name"] in names
+                or not isinstance(item["metric"], str) or type(item["passed"]) is not bool
+                or type(item["score"]) not in (int, float) or not 0 <= item["score"] <= 1
+                or (item["reason"] is not None and not isinstance(item["reason"], str))
+                or item["passed"] != (item["reason"] is None)):
+            raise ValueError("invalid rubric details")
+        names.add(item["name"])
+    if checks and row["score"] != sum(item["passed"] for item in checks) / len(checks):
+        raise ValueError("rubric details disagree with score")
+
+
 def _check_row(row):
-    if (not isinstance(row["id"], str) or type(row["trial"]) is not int
+    if (not _label(row["id"]) or type(row["trial"]) is not int
             or not isinstance(row["metric"], str)
             or not isinstance(row["tags"], list)
-            or not all(isinstance(t, str) for t in row["tags"])
+            or not all(map(_label, row["tags"])) or len(set(row["tags"])) != len(row["tags"])
             or type(row["threshold"]) not in (int, float)
             or type(row["latency_ms"]) not in (int, float) or row["latency_ms"] < 0
             or (row["error"] is not None and not isinstance(row["error"], str))):
@@ -62,8 +88,13 @@ def read(path: Path):
                 or len(set(ids)) != len(ids) or len(rows) != len(ids) * repeats):
             raise ValueError("invalid trial count")
         pairs = {(key, i) for key in ids for i in range(1, repeats + 1)}
+        definitions = {}
         for row in rows:
             _check_row(row)
+            _evidence(row, run["config"].get("capture"))
+            definition = row["metric"], row["tags"], row["threshold"], row.get("prompt")
+            if definitions.setdefault(row["id"], definition) != definition:
+                raise ValueError("inconsistent case metadata across trials")
             pairs.remove((row["id"], row["trial"]))
             score, threshold = row["score"], row["threshold"]
             if (type(score) not in (float, int) or not 0 <= score <= 1

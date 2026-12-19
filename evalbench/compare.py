@@ -20,12 +20,22 @@ def interval(changes, draws=2000):
     return [means[int(draws * 0.025)], means[int(draws * 0.975) - 1]]
 
 
-def compare(before, after):
+def _definitions(run):
+    return {r["id"]: (r["metric"], r["threshold"], r["tags"]) for r in run["results"]}
+
+
+def compatible(before, after):
     if before["suite"] != after["suite"] or before["version"] != after["version"]:
         raise ValueError("suite or evaluator changed, rerun both sides")
-    a, b = _rates(before), _rates(after)
-    if a.keys() != b.keys() or before["config"]["repeats"] != after["config"]["repeats"]:
+    if _definitions(before) != _definitions(after):
+        raise ValueError("case ids and grading metadata must match")
+    if before["config"]["repeats"] != after["config"]["repeats"]:
         raise ValueError("case ids and repeat counts must match")
+
+
+def compare(before, after):
+    compatible(before, after)
+    a, b = _rates(before), _rates(after)
     if before["summary"]["overall"]["errors"] or after["summary"]["overall"]["errors"]:
         raise ValueError("resolve provider errors before comparing runs")
     changes = {key: b[key] - a[key] for key in sorted(a)}

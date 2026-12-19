@@ -121,6 +121,7 @@ def prepare(path: Path, *, endpoint=None, key_env=None, capture=False, resume_fr
 def _reuse(plan, directory):
     """Only reuse successful generations. A wrong answer is still a completed trial."""
     suite = fingerprint(plan.cases)
+    by_id = {case.id: case for case in plan.cases}
     found = False
     for variant in plan.variants:
         path = directory / f"run-{variant.name}.json"
@@ -134,6 +135,10 @@ def _reuse(plan, directory):
         if set(previous["ids"]) != {c.id for c in plan.cases}:
             raise ValueError("saved case IDs do not match")
         for row in previous["results"]:
+            case = by_id[row["id"]]
+            if (row["metric"] != case.metric or row["threshold"] != case.threshold
+                    or row["tags"] != list(case.tags) or row.get("prompt", case.prompt) != case.prompt):
+                raise ValueError("saved trial metadata does not match suite")
             if row["error"] is None:
                 variant.completed[row["id"], row["trial"]] = row
     if not found:
