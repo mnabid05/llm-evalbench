@@ -15,6 +15,13 @@ from .runner import evaluate
 from .suite import fingerprint, load
 
 
+def fraction(raw):
+    value = float(raw)
+    if not 0 <= value <= 1:
+        raise argparse.ArgumentTypeError("must be between 0 and 1")
+    return value
+
+
 def parser():
     root = argparse.ArgumentParser(prog="evalbench", description=__doc__)
     root.add_argument("--version", action="version", version=__version__)
@@ -36,9 +43,12 @@ def parser():
     run.add_argument("--repeats", type=int, default=1)
     run.add_argument("--capture", action="store_true", help="store prompts, references and answers")
     run.add_argument("--out", type=Path, required=True)
+    run.add_argument("--min-pass", type=fraction, default=0)
+    run.add_argument("--min-score", type=fraction, default=0)
     diff = commands.add_parser("compare", help="compare two compatible reports")
     diff.add_argument("baseline", type=Path)
     diff.add_argument("candidate", type=Path)
+    diff.add_argument("--max-regressions", type=int, help="allowed number of declining cases")
     return root
 
 
@@ -67,7 +77,12 @@ def configure(args, cases):
 def execute(args):
     if args.command == "compare":
         changes = compare(artifacts.read(args.baseline), artifacts.read(args.candidate))
+        if args.max_regressions is not None and args.max_regressions < 0:
+            raise ValueError("max regressions must be nonnegative")
         print(json.dumps(changes, indent=2))
+        if args.max_regressions is not None and len(changes["regressions"]) > args.max_regressions:
+            print("case regression budget exceeded", file=sys.stderr)
+            return 1
         return 0
     cases = load(args.suite, args.tag)
     if args.command == "validate":
@@ -82,7 +97,13 @@ def execute(args):
     report = artifacts.build(cases, rows, config)
     artifacts.save(args.out, report)
     print(json.dumps(report["summary"], indent=2))
-    return 2 if report["summary"]["overall"]["errors"] else 0
+    overall = report["summary"]["overall"]
+    if overall["errors"]:
+        return 2
+    if overall["pass_rate"] < args.min_pass or overall["mean_score"] < args.min_score:
+        print("minimum quality threshold missed", file=sys.stderr)
+        return 1
+    return 0
 
 
 def main(argv=None):
